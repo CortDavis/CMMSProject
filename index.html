@@ -15,16 +15,6 @@
 
   <!-- Leaflet.js CSS for Interactive Map Views -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script>
-    // Suppress Tailwind CDN production warning (single-file / no-build demo)
-    (function() {
-      const orig = console.warn;
-      console.warn = function(...args) {
-        if (args[0] && String(args[0]).includes('cdn.tailwindcss.com')) return;
-        orig.apply(console, args);
-      };
-    })();
-  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -90,6 +80,13 @@
     .modal-backdrop {
       background: rgba(2, 6, 23, 0.78);
       backdrop-filter: blur(6px);
+    }
+    #modalRoot {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #modalFlex {
+      min-height: 100%;
     }
     @keyframes slideIn {
       from { opacity: 0; transform: translateY(8px); }
@@ -268,8 +265,11 @@
   <div id="toastContainer" class="fixed bottom-20 md:bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Modal Backdrop & Container -->
-  <div id="modalRoot" class="hidden fixed inset-0 z-50 modal-backdrop flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div id="modalContent" class="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl animate-slide-in my-4 sm:my-8"></div>
+  <!-- Modal Backdrop & Container -->
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 modal-backdrop overflow-y-auto">
+    <div id="modalFlex" class="flex min-h-full items-center justify-center p-3 sm:p-4">
+      <div id="modalContent" class="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl animate-slide-in"></div>
+    </div>
   </div>
 
   <script>
@@ -2976,7 +2976,7 @@
     }
 
     document.getElementById('modalRoot').addEventListener('click', (e) => {
-      if (e.target.id === 'modalRoot') closeModal();
+      if (e.target.id === 'modalRoot' || e.target.id === 'modalFlex') closeModal();
     });
 
     window.addEventListener('resize', () => {
