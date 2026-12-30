@@ -15,6 +15,16 @@
 
   <!-- Leaflet.js CSS for Interactive Map Views -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script>
+    // Suppress Tailwind CDN production warning (single-file / no-build demo)
+    (function() {
+      const orig = console.warn;
+      console.warn = function(...args) {
+        if (args[0] && String(args[0]).includes('cdn.tailwindcss.com')) return;
+        orig.apply(console, args);
+      };
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -90,10 +100,6 @@
     /* Safe-area padding for mobile bottom navigation */
     .safe-pb {
       padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-    }
-    /* iOS header safe-area fix (overrides Tailwind py-3) */
-    header.sticky.top-0 {
-      padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
     }
     .main-mobile-pad {
       padding-bottom: calc(9rem + env(safe-area-inset-bottom));
