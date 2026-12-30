@@ -8,7 +8,7 @@
   <!-- Mobile Web App / PWA Meta Tags -->
   <meta name="theme-color" content="#070b14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="HydroRig CMMS" />
   <meta name="mobile-web-app-capable" content="yes" />
 
@@ -53,6 +53,11 @@
       padding-left: max(1rem, env(safe-area-inset-left));
       padding-right: max(1rem, env(safe-area-inset-right));
     }
+    /* Solid backing behind iOS status bar / Dynamic Island so glass blur cannot bleed */
+    .ios-header-solid {
+      background-color: #070b14;
+      background-image: linear-gradient(to bottom, #070b14 0%, #070b14 calc(env(safe-area-inset-top) + 4px), rgba(15, 23, 42, 0.96) 100%);
+    }
     .main-mobile-pad {
       padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
     }
@@ -64,7 +69,7 @@
 <body class="font-sans antialiased min-h-screen flex flex-col">
 
   <!-- Sticky Header with iOS safe-area padding -->
-  <header class="sticky top-0 z-30 glass-card border-b border-slate-800/80 safe-pt safe-px sm:px-6 pb-3">
+  <header class="sticky top-0 z-30 ios-header-solid border-b border-slate-800/80 safe-pt safe-px sm:px-6 pb-3">
     <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shrink-0">
