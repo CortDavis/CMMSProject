@@ -34,8 +34,16 @@
       overflow-x: clip;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
       background-color: #070b14;
       color: #e2e8f0;
+    }
+    button, select, a {
+      touch-action: manipulation;
+    }
+    input, select, textarea {
+      font-size: 16px; /* Prevents iOS Safari/PWA auto-zoom on focus */
     }
     .glass-card {
       background: rgba(15, 23, 42, 0.72);
@@ -44,32 +52,38 @@
       border: 1px solid rgba(148, 163, 184, 0.14);
     }
     .safe-pt {
-      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
     }
     .safe-pb {
-      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
     }
     .safe-px {
-      padding-left: max(1rem, env(safe-area-inset-left));
-      padding-right: max(1rem, env(safe-area-inset-right));
+      padding-left: calc(env(safe-area-inset-left, 0px) + 1rem);
+      padding-right: calc(env(safe-area-inset-right, 0px) + 1rem);
     }
     /* Solid backing behind iOS status bar / Dynamic Island so glass blur cannot bleed */
     .ios-header-solid {
       background-color: #070b14;
-      background-image: linear-gradient(to bottom, #070b14 0%, #070b14 calc(env(safe-area-inset-top) + 4px), rgba(15, 23, 42, 0.96) 100%);
+      background-image: linear-gradient(
+        to bottom,
+        #070b14 0%,
+        #070b14 calc(env(safe-area-inset-top, 0px) + 12px),
+        rgba(15, 23, 42, 0.98) 100%
+      );
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
     }
     .main-mobile-pad {
-      padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px));
     }
     @media (min-width: 768px) {
       .main-mobile-pad { padding-bottom: 3rem; }
     }
   </style>
 </head>
-<body class="font-sans antialiased min-h-screen flex flex-col">
+<body class="font-sans antialiased min-h-screen flex flex-col select-none sm:select-auto">
 
   <!-- Sticky Header with iOS safe-area padding -->
-  <header class="sticky top-0 z-30 ios-header-solid border-b border-slate-800/80 safe-pt safe-px sm:px-6 pb-3">
+  <header class="sticky top-0 z-30 ios-header-solid border-b border-slate-800/80 safe-pt safe-px sm:px-6 pb-3.5">
     <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shrink-0">
@@ -105,11 +119,11 @@
   </div>
 
   <!-- Mobile Bottom Nav -->
-  <nav id="bottomNav" class="md:hidden fixed bottom-0 left-0 right-0 z-30 glass-card border-t border-slate-800/90 px-2 pt-1.5 safe-pb flex items-center justify-around"></nav>
+  <nav id="bottomNav" class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#070b14]/95 backdrop-blur-md border-t border-slate-800/90 px-2 pt-1.5 safe-pb flex items-center justify-around"></nav>
 
   <!-- Modal Root -->
-  <div id="modalRoot" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 safe-pt safe-pb">
-    <div id="modalContent" class="glass-card w-full max-w-lg rounded-2xl border border-slate-700/80 p-6"></div>
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-pt safe-pb">
+    <div id="modalContent" class="glass-card w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-700/80 p-6 max-h-[88dvh] overflow-y-auto"></div>
   </div>
 
   <script>
