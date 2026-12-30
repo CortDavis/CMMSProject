@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HydroRig CMMS — Water Testing & Rig Logistics</title>
+
+  <!-- Mobile Web App / PWA Meta Tags -->
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HydroRig CMMS" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22HydroRig%20CMMS%22%2C%22short_name%22%3A%22HydroRig%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23070b14%22%2C%22theme_color%22%3A%22%23070b14%22%2C%22orientation%22%3A%22portrait-primary%22%7D" />
+
+  <!-- Leaflet.js CSS for Interactive Map Views -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cobalt: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#1e3a8a',
+              950: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle industrial grid backdrop & custom scrollbars */
+    html, body {
+      overflow-x: clip;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    body {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(at 15% 15%, rgba(37, 99, 235, 0.12) 0px, transparent 45%),
+        radial-gradient(at 85% 10%, rgba(14, 165, 233, 0.08) 0px, transparent 40%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: #e2e8f0;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .glass-card-hover:hover {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(15, 23, 42, 0.88);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+    }
+    #modalRoot {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #modalFlex {
+      min-height: 100%;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-in { animation: slideIn 0.2s ease-out forwards; }
+
+    /* Safe-area padding for mobile bottom navigation */
+    .safe-pb {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    /* Tighter iOS header clearance — just enough for status bar / notch */
+    @supports (-webkit-touch-callout: none) {
+      header.sticky {
+        padding-top: calc(0.5rem + max(env(safe-area-inset-top, 0px), 20px)) !important;
+        top: 0 !important;
+      }
+    }
+    .main-mobile-pad {
+      padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 768px) {
+      .main-mobile-pad { padding-bottom: 5rem; }
+    }
+    .overflow-x-auto, .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Dark Industrial Leaflet Overrides */
+    .leaflet-container {
+      background: #0b1220;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+    }
+    .leaflet-popup-content-wrapper {
+      background: rgba(15, 23, 42, 0.96);
+      color: #e2e8f0;
+      border: 1px solid rgba(71, 85, 105, 0.7);
+      border-radius: 1rem;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    .leaflet-popup-tip {
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(71, 85, 105, 0.7);
+    }
+    .leaflet-popup-close-button {
+      color: #94a3b8 !important;
+      padding: 6px 8px 0 0 !important;
+    }
+    .leaflet-control-zoom a {
+      background: rgba(15, 23, 42, 0.9) !important;
+      color: #e2e8f0 !important;
+      border-color: rgba(71, 85, 105, 0.6) !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: rgba(30, 41, 59, 0.95) !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.75) !important;
+      color: #64748b !important;
+      font-size: 9px !important;
+    }
+    .leaflet-control-attribution a { color: #94a3b8 !important; }
+    .custom-marker-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2px solid rgba(255,255,255,0.9);
+      box-shadow: 0 0 14px rgba(0,0,0,0.6);
+      font-weight: 700;
+      color: #fff;
+      font-size: 10px;
+      transition: transform 0.15s ease;
+    }
+    .custom-marker-icon:hover { transform: scale(1.15); }
+    .history-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 2px solid #38bdf8;
+      color: #38bdf8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Application Bar -->
+  <header class="sticky top-0 z-30 glass-card border-b border-slate-800/80 px-4 sm:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">HydroRig <span class="text-cyan-400 font-semibold">CMMS</span></h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Water Testing &amp; Mobile Asset Operations</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Offline Queue + Role Switcher -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <!-- Install App Hint Button -->
+        <button id="installAppBtn" onclick="openInstallHintModal()" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20 transition-all cursor-pointer" title="Install HydroRig as a Mobile Web App">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          <span>Install App</span>
+        </button>
+
+        <!-- Offline Queue Badge -->
+        <button id="offlineToggleBtn" onclick="toggleOfflineMode()" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer" title="Toggle simulated offline field mode">
+          <span id="offlineDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="offlineLabel">Online</span>
+          <span id="offlineQueueCount" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono text-[10px]">0 queued</span>
+        </button>
+
+        <!-- Role Switcher Pill -->
+        <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 rounded-full px-2 py-1">
+          <span class="text-[11px] text-slate-400 pl-2 hidden md:inline">Role:</span>
+          <select id="roleSwitcher" onchange="switchRole(this.value)" class="bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none cursor-pointer pr-1 py-0.5">
+            <option value="admin" class="bg-slate-900">Admin (Full Access)</option>
+            <option value="account_manager" class="bg-slate-900">Account Manager</option>
+            <option value="technician" class="bg-slate-900">Technician</option>
+            <option value="qa_reviewer" class="bg-slate-900">QA Reviewer</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="w-full max-w-[1600px] mx-auto flex flex-col lg:flex-row">
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex flex-col w-64 shrink-0 border-r border-slate-800/80 p-4 gap-1.5">
+      <div class="px-3 py-2 mb-2 rounded-xl bg-slate-900/70 border border-slate-800/80">
+        <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Active User</div>
+        <div id="sidebarUserName" class="text-sm font-semibold text-white mt-0.5">Elena Vance</div>
+        <div id="sidebarUserScope" class="text-[11px] text-cyan-400 mt-0.5">All Accounts &amp; Settings</div>
+      </div>
+
+      <nav id="desktopNav" class="flex flex-col gap-1"></nav>
+
+      <div class="mt-auto pt-4 border-t border-slate-800/80">
+        <button onclick="openResetConfirm()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Reset Demo Data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Top Navigation Tabs (hidden on <768px in favor of fixed bottom nav) -->
+    <nav id="mobileNav" class="hidden md:flex lg:hidden items-center gap-1.5 overflow-x-auto px-4 py-2.5 border-b border-slate-800/80 bg-slate-950/60"></nav>
+
+    <!-- Content Area -->
+    <main id="mainContent" class="flex-1 min-w-0 p-4 sm:p-6 main-mobile-pad"></main>
+  </div>
+
+  <!-- Fixed Mobile Bottom Navigation Bar (< 768px) -->
+  <nav id="bottomNav" class="md:hidden fixed bottom-0 left-0 right-0 z-30 glass-card border-t border-slate-800/90 px-2 pt-1.5 safe-pb flex items-center justify-around"></nav>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-20 md:bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal Backdrop & Container -->
+  <!-- Modal Backdrop & Container -->
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 modal-backdrop overflow-y-auto">
+    <div id="modalFlex" class="flex min-h-full items-center justify-center p-3 sm:p-4">
+      <div id="modalContent" class="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl animate-slide-in"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT SEED DATA (Matching PostgreSQL CMMS Schema)
+    // =========================================================================
+    const STORAGE_KEY = 'hydrorig_cmms_state_v2';
+
+    // 30-parameter water quality catalog (defaults; user can swap names/limits per site)
+    const PARAMETER_CATALOG = [
+      { key: 'pH', label: 'pH', unit: 'pH', min: 6.5, max: 8.5 },
+      { key: 'TDS', label: 'Total Dissolved Solids (TDS)', unit: 'ppm', min: 0, max: 1000 },
+      { key: 'H2S', label: 'Hydrogen Sulfide (H2S)', unit: 'ppm', min: 0, max: 0.5 },
+      { key: 'Chlorides', label: 'Chlorides (Cl-)', unit: 'ppm', min: 0, max: 250 },
+      { key: 'Hardness', label: 'Total Hardness (CaCO3)', unit: 'ppm', min: 0, max: 300 },
+      { key: 'Temperature', label: 'Temperature', unit: '°F', min: 32, max: 120 },
+      { key: 'Turbidity', label: 'Turbidity', unit: 'NTU', min: 0, max: 5 },
+      { key: 'Conductivity', label: 'Conductivity', unit: 'µS/cm', min: 0, max: 1500 },
+      { key: 'DO', label: 'Dissolved Oxygen (DO)', unit: 'mg/L', min: 5, max: 14 },
+      { key: 'Alkalinity', label: 'Total Alkalinity', unit: 'ppm', min: 20, max: 250 },
+      { key: 'Sulfates', label: 'Sulfates (SO4)', unit: 'ppm', min: 0, max: 250 },
+      { key: 'Iron', label: 'Total Iron (Fe)', unit: 'ppm', min: 0, max: 0.3 },
+      { key: 'Manganese', label: 'Manganese (Mn)', unit: 'ppm', min: 0, max: 0.05 },
+      { key: 'Silica', label: 'Silica (SiO2)', unit: 'ppm', min: 0, max: 50 },
+      { key: 'Calcium', label: 'Calcium (Ca)', unit: 'ppm', min: 0, max: 200 },
+      { key: 'Magnesium', label: 'Magnesium (Mg)', unit: 'ppm', min: 0, max: 100 },
+      { key: 'Sodium', label: 'Sodium (Na)', unit: 'ppm', min: 0, max: 200 },
+      { key: 'Bicarbonate', label: 'Bicarbonate (HCO3)', unit: 'ppm', min: 0, max: 300 },
+      { key: 'Carbonate', label: 'Carbonate (CO3)', unit: 'ppm', min: 0, max: 50 },
+      { key: 'FreeChlorine', label: 'Free Chlorine', unit: 'ppm', min: 0.2, max: 4.0 },
+      { key: 'TotalChlorine', label: 'Total Chlorine', unit: 'ppm', min: 0.2, max: 4.0 },
+      { key: 'TSS', label: 'Total Suspended Solids (TSS)', unit: 'ppm', min: 0, max: 30 },
+      { key: 'OilAndGrease', label: 'Oil & Grease', unit: 'ppm', min: 0, max: 10 },
+      { key: 'COD', label: 'Chemical Oxygen Demand (COD)', unit: 'ppm', min: 0, max: 120 },
+      { key: 'BOD', label: 'Biochemical Oxygen Demand (BOD)', unit: 'ppm', min: 0, max: 30 },
+      { key: 'Ammonia', label: 'Ammonia (NH3-N)', unit: 'ppm', min: 0, max: 1.5 },
+      { key: 'Nitrate', label: 'Nitrate (NO3-N)', unit: 'ppm', min: 0, max: 10 },
+      { key: 'Phosphate', label: 'Orthophosphate (PO4)', unit: 'ppm', min: 0, max: 5 },
+      { key: 'ORP', label: 'Oxidation-Reduction Potential', unit: 'mV', min: 150, max: 850 },
+      { key: 'Barium', label: 'Barium (Ba)', unit: 'ppm', min: 0, max: 2.0 }
+    ];
+
+    const ROLE_PROFILES = {
+      admin: {
+        id: 'u-admin',
+        name: 'Elena Vance',
+        title: 'Admin',
+        scope: 'All Accounts & System Governance',
+        badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/30'
+      },
+      account_manager: {
+        id: 'u-am-1',
+        name: 'Marcus Cole',
+        title: 'Account Manager',
+        scope: 'Assigned: Permian Drilling Co., Gulf Coast Energy',
+        assignedAccounts: ['acc-1', 'acc-2'],
+        badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+      },
+      technician: {
+        id: 'u-tech-1',
+        name: 'Devon Brooks',
+        title: 'Technician',
+        scope: 'Assigned Field Jobs Only',
+        badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+      },
+      qa_reviewer: {
+        id: 'u-qa-1',
+        name: 'Dr. Priya Nair',
+        title: 'QA Reviewer',
+        scope: 'Compliance Review & Record Locking',
+        badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+      }
+    };
+
+    const PERMISSION_MATRIX = [
+      { code: 'users.manage', label: 'Manage Users & Roles', admin: true, account_manager: false, technician: false, qa_reviewer: false },
+      { code: 'accounts.manage', label: 'Manage Accounts & Contracts', admin: true, account_manager: 'Assigned', technician: false, qa_reviewer: false },
+      { code: 'assets.manage', label: 'Create / Edit Rigs & Facilities', admin: true, account_manager: 'Assigned', technician: false, qa_reviewer: false },
+      { code: 'assets.move', label: 'Move Rig / Update Location (Logged)', admin: true, account_manager: 'Assigned', technician: false, qa_reviewer: false },
+      { code: 'pm.manage', label: 'Manage PM Schedules & Auto-Generate WOs', admin: true, account_manager: 'Assigned', technician: false, qa_reviewer: false },
+      { code: 'work_orders.view_all', label: 'View All Work Orders', admin: true, account_manager: 'Assigned', technician: false, qa_reviewer: true },
+      { code: 'work_orders.assigned', label: 'Execute Assigned Work Orders', admin: true, account_manager: false, technician: true, qa_reviewer: false },
+      { code: 'work_orders.schedule', label: 'Create / Schedule Work Orders', admin: true, account_manager: 'Assigned', technician: false, qa_reviewer: false },
+      { code: 'water_tests.submit', label: 'Submit Water Test Drafts', admin: true, account_manager: false, technician: true, qa_reviewer: false },
+      { code: 'water_tests.approve', label: 'Approve & Lock Compliance Records', admin: true, account_manager: false, technician: false, qa_reviewer: true },
+      { code: 'audit_logs.view', label: 'View System Audit Logs (Future role TBD)', admin: true, account_manager: true, technician: false, qa_reviewer: false }
+    ];
+
+    function buildSeedState() {
+      return {
+        currentRole: 'admin',
+        activeView: 'dashboard',
+        offlineMode: false,
+        offlineQueue: [],
+        woViewMode: 'table',
+        woFilterStatus: 'all',
+        wtChartMetric: 'TDS',
+        wtChartLocation: 'all',
+        mapFilters: {
+          industry: 'all',
+          mobility: 'all',
+          basin: 'all',
+          showTrail: true,
+          selectedAssetId: 'ast-1'
+        },
+        accounts: [
+          { id: 'acc-1', name: 'Permian Drilling Co.', industry: 'oil_and_gas' },
+          { id: 'acc-2', name: 'Gulf Coast Energy', industry: 'oil_and_gas' },
+          { id: 'acc-3', name: 'Brazos Valley Municipal Water', industry: 'municipal' },
+          { id: 'acc-4', name: 'Apex PetroChem Manufacturing', industry: 'manufacturing' }
+        ],
+        users: [
+          { id: 'u-admin', name: 'Elena Vance', email: 'elena@hydrorig.io', role: 'admin', status: 'Active' },
+          { id: 'u-am-1', name: 'Marcus Cole', email: 'marcus@hydrorig.io', role: 'account_manager', status: 'Active' },
+          { id: 'u-tech-1', name: 'Devon Brooks', email: 'devon@hydrorig.io', role: 'technician', status: 'Active' },
+          { id: 'u-tech-2', name: 'Carlos Rivera', email: 'carlos@hydrorig.io', role: 'technician', status: 'Active' },
+          { id: 'u-qa-1', name: 'Dr. Priya Nair', email: 'priya@hydrorig.io', role: 'qa_reviewer', status: 'Active' }
+        ],
+        assets: [
+          {
+            id: 'ast-1',
+            account_id: 'acc-1',
+            asset_code: 'RIG-402',
+            name: 'Patterson-UTI Apex 402',
+            industry: 'oil_and_gas',
+            mobility: 'mobile',
+            selected_parameters: ['pH', 'TDS', 'H2S', 'Chlorides', 'Hardness', 'Temperature'],
+            thresholds: { pH: { min: 6.5, max: 8.5 }, TDS: { min: 0, max: 1000 }, H2S: { min: 0, max: 0.5 } },
+            location_history: [
+              {
+                id: 'loc-402-1',
+                location_name: 'Pad 08C - Midland Basin',
+                basin_or_region: 'Permian Basin',
+                latitude: 31.9973,
+                longitude: -102.0779,
+                effective_from: '2026-10-12T08:00:00Z',
+                effective_to: '2026-12-10T16:30:00Z',
+                updated_by: 'Marcus Cole',
+                notes: 'Initial Q4 mobilization completed.'
+              },
+              {
+                id: 'loc-402-2',
+                location_name: 'Pad 14B - Delaware Basin',
+                basin_or_region: 'Permian Basin',
+                latitude: 31.8457,
+                longitude: -103.5290,
+                effective_from: '2026-12-10T16:30:00Z',
+                effective_to: null,
+                updated_by: 'Marcus Cole',
+                notes: 'Moved rig 42 miles west for next drilling phase.'
+              }
+            ]
+          },
+          {
+            id: 'ast-2',
+            account_id: 'acc-2',
+            asset_code: 'RIG-118',
+            name: 'Nabors Pace-X 118',
+            industry: 'oil_and_gas',
+            mobility: 'mobile',
+            selected_parameters: ['pH', 'TDS', 'H2S', 'Chlorides', 'Turbidity'],
+            thresholds: { pH: { min: 6.5, max: 8.5 }, TDS: { min: 0, max: 1000 }, H2S: { min: 0, max: 0.5 } },
+            location_history: [
+              {
+                id: 'loc-118-1',
+                location_name: 'Eagle Ford Lease 22A',
+                basin_or_region: 'South Texas',
+                latitude: 28.9124,
+                longitude: -98.4881,
+                effective_from: '2026-11-05T07:00:00Z',
+                effective_to: null,
+                updated_by: 'Marcus Cole',
+                notes: 'Active frac water sourcing pad.'
+              }
+            ]
+          },
+          {
+            id: 'ast-3',
+            account_id: 'acc-3',
+            asset_code: 'MUNI-WTP-01',
+            name: 'Westside Treatment Plant',
+            industry: 'municipal',
+            mobility: 'fixed',
+            selected_parameters: ['pH', 'TDS', 'Turbidity', 'FreeChlorine', 'TotalChlorine', 'DO'],
+            thresholds: { pH: { min: 6.5, max: 8.5 }, FreeChlorine: { min: 0.2, max: 4.0 } },
+            location_history: [
+              {
+                id: 'loc-wtp-1',
+                location_name: '1200 Riverfront Blvd',
+                basin_or_region: 'Brazos District',
+                latitude: 29.6902,
+                longitude: -95.8877,
+                effective_from: '2024-01-15T00:00:00Z',
+                effective_to: null,
+                updated_by: 'Elena Vance',
+                notes: 'Permanent fixed municipal facility.'
+              }
+            ]
+          },
+          {
+            id: 'ast-4',
+            account_id: 'acc-4',
+            asset_code: 'MFG-COOL-07',
+            name: 'Cooling Tower Loop #7',
+            industry: 'manufacturing',
+            mobility: 'fixed',
+            selected_parameters: ['pH', 'Conductivity', 'TDS', 'Hardness', 'Iron', 'Silica', 'ORP'],
+            thresholds: { pH: { min: 7.0, max: 8.8 }, Conductivity: { min: 0, max: 1500 } },
+            location_history: [
+              {
+                id: 'loc-mfg-1',
+                location_name: 'Baytown Plant Sector C',
+                basin_or_region: 'Gulf Coast Industrial',
+                latitude: 29.7355,
+                longitude: -94.9774,
+                effective_from: '2025-03-01T00:00:00Z',
+                effective_to: null,
+                updated_by: 'Elena Vance',
+                notes: 'High-volume industrial cooling water loop.'
+              }
+            ]
+          }
+        ],
+        pm_schedules: [
+          {
+            id: 'pm-1',
+            title: 'Weekly Flowback & H2S Screening',
+            asset_id: 'ast-1',
+            frequency: 'weekly',
+            assigned_tech_id: 'u-tech-1',
+            next_due: '2026-12-30',
+            active: true,
+            last_generated: '2026-12-23T09:00:00Z'
+          },
+          {
+            id: 'pm-2',
+            title: 'Monthly Effluent Compliance Sampling',
+            asset_id: 'ast-3',
+            frequency: 'monthly',
+            assigned_tech_id: 'u-tech-2',
+            next_due: '2027-01-01',
+            active: true,
+            last_generated: '2026-12-01T08:00:00Z'
+          }
+        ],
+        work_orders: [
+          {
+            id: 'wo-1',
+            wo_number: 'WO-2026-1041',
+            account_id: 'acc-1',
+            asset_id: 'ast-1',
+            location_history_id: 'loc-402-1',
+            assigned_tech_id: 'u-tech-1',
+            status: 'completed',
+            scheduled_at: '2026-12-02T09:00:00Z',
+            notes: 'Pre-move produced water baseline sample at Pad 08C.'
+          },
+          {
+            id: 'wo-2',
+            wo_number: 'WO-2026-1048',
+            account_id: 'acc-1',
+            asset_id: 'ast-1',
+            location_history_id: 'loc-402-2',
+            assigned_tech_id: 'u-tech-1',
+            status: 'pending_review',
+            scheduled_at: '2026-12-26T10:30:00Z',
+            notes: 'Post-relocation flowback water check & H2S screening.'
+          },
+          {
+            id: 'wo-3',
+            wo_number: 'WO-2026-1052',
+            account_id: 'acc-2',
+            asset_id: 'ast-2',
+            location_history_id: 'loc-118-1',
+            assigned_tech_id: 'u-tech-1',
+            status: 'assigned',
+            scheduled_at: '2026-12-28T13:00:00Z',
+            notes: 'Routine frac pond TDS & chlorides test.'
+          },
+          {
+            id: 'wo-4',
+            wo_number: 'WO-2026-1055',
+            account_id: 'acc-3',
+            asset_id: 'ast-3',
+            location_history_id: 'loc-wtp-1',
+            assigned_tech_id: 'u-tech-2',
+            status: 'in_progress',
+            scheduled_at: '2026-12-28T08:00:00Z',
+            notes: 'Monthly municipal effluent compliance sampling.'
+          }
+        ],
+        water_tests: [
+          {
+            id: 'wt-1',
+            work_order_id: 'wo-1',
+            sample_id: 'SMP-9041-A',
+            chain_of_custody: 'COC-2026-8812',
+            meter_serial: 'HACH-HQ40D-991',
+            parameters: { pH: 7.2, TDS: 420, H2S: 0.0, Chlorides: 185, Hardness: 140, Temperature: 68.4 },
+            result_status: 'pass',
+            submitted_by: 'Devon Brooks',
+            submitted_at: '2026-12-02T14:20:00Z',
+            is_locked: true
+          },
+          {
+            id: 'wt-2',
+            work_order_id: 'wo-2',
+            sample_id: 'SMP-9048-B',
+            chain_of_custody: 'COC-2026-8840',
+            meter_serial: 'YSI-PRO-442',
+            parameters: { pH: 6.4, TDS: 1280, H2S: 1.8, Chlorides: 590, Hardness: 310, Temperature: 74.1 },
+            result_status: 'out_of_spec',
+            submitted_by: 'Devon Brooks',
+            submitted_at: '2026-12-26T15:10:00Z',
+            is_locked: false
+          }
+        ],
+        audit_logs: [
+          {
+            id: 'aud-1',
+            timestamp: '2026-12-10T16:30:00Z',
+            actor: 'Marcus Cole',
+            role: 'account_manager',
+            action: 'asset.moved',
+            entity: 'RIG-402',
+            details: 'Moved from Pad 08C - Midland Basin → Pad 14B - Delaware Basin. Historical WO-2026-1041 remains locked.'
+          },
+          {
+            id: 'aud-2',
+            timestamp: '2026-12-26T15:10:00Z',
+            actor: 'Devon Brooks',
+            role: 'technician',
+            action: 'water_test.submitted',
+            entity: 'SMP-9048-B',
+            details: 'Submitted out_of_spec draft sample for WO-2026-1048 (H2S: 1.8 ppm).'
+          },
+          {
+            id: 'aud-3',
+            timestamp: '2026-12-02T17:05:00Z',
+            actor: 'Dr. Priya Nair',
+            role: 'qa_reviewer',
+            action: 'water_test.locked',
+            entity: 'SMP-9041-A',
+            details: 'Approved & locked compliance record for WO-2026-1041.'
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT & PERSISTENCE
+    // =========================================================================
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.pm_schedules) parsed.pm_schedules = [];
+          return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not load state from localStorage:', e);
+      }
+      return buildSeedState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state to localStorage:', e);
+      }
+    }
+
+    function addAuditLog(action, entity, details) {
+      const profile = ROLE_PROFILES[state.currentRole];
+      state.audit_logs.unshift({
+        id: 'aud-' + Date.now(),
+        timestamp: new Date().toISOString(),
+        actor: profile.name,
+        role: state.currentRole,
+        action,
+        entity,
+        details
+      });
+    }
+
+    function getAccount(id) {
+      return state.accounts.find(a => a.id === id) || { name: 'Unknown Account', industry: 'oil_and_gas' };
+    }
+
+    function getAsset(id) {
+      return state.assets.find(a => a.id === id);
+    }
+
+    function getActiveLocation(asset) {
+      return asset.location_history.find(h => h.effective_to === null) || asset.location_history[asset.location_history.length - 1];
+    }
+
+    function getLocationById(asset, locId) {
+      if (!asset) return null;
+      return asset.location_history.find(h => h.id === locId) || getActiveLocation(asset);
+    }
+
+    function getParamMeta(key) {
+      return PARAMETER_CATALOG.find(p => p.key === key) || { key, label: key, unit: '', min: 0, max: 999999 };
+    }
+
+    function getAssetThreshold(asset, key) {
+      const meta = getParamMeta(key);
+      const custom = asset && asset.thresholds && asset.thresholds[key];
+      return {
+        min: custom && custom.min !== undefined ? Number(custom.min) : meta.min,
+        max: custom && custom.max !== undefined ? Number(custom.max) : meta.max
+      };
+    }
+
+    function canManageAssets() {
+      return state.currentRole === 'admin' || state.currentRole === 'account_manager';
+    }
+
+    function canEditAsset(asset) {
+      if (!asset) return false;
+      if (state.currentRole === 'admin') return true;
+      if (state.currentRole === 'account_manager') {
+        return ROLE_PROFILES.account_manager.assignedAccounts.includes(asset.account_id);
+      }
+      return false;
+    }
+
+    function canMoveAsset(asset) {
+      if (!asset || asset.mobility === 'fixed') return false;
+      if (state.currentRole === 'admin') return true;
+      if (state.currentRole === 'account_manager') {
+        return ROLE_PROFILES.account_manager.assignedAccounts.includes(asset.account_id);
+      }
+      return false;
+    }
+
+    function canCreateWorkOrder() {
+      return state.currentRole === 'admin' || state.currentRole === 'account_manager';
+    }
+
+    function canManagePM() {
+      return state.currentRole === 'admin' || state.currentRole === 'account_manager';
+    }
+
+    function canViewAudit() {
+      return state.currentRole === 'admin' || state.currentRole === 'account_manager';
+    }
+
+    function isAdmin() {
+      return state.currentRole === 'admin';
+    }
+
+    function formatDate(iso) {
+      if (!iso) return 'Present';
+      return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // 3. BADGES & UI HELPERS
+    // =========================================================================
+    function industryBadge(industry) {
+      const map = {
+        oil_and_gas: ['Oil & Gas', 'bg-blue-500/15 text-blue-300 border-blue-500/30'],
+        municipal: ['Municipal', 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'],
+        manufacturing: ['Manufacturing', 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'],
+        industrial: ['Industrial', 'bg-slate-500/20 text-slate-300 border-slate-500/30']
+      };
+      const [label, cls] = map[industry] || ['Other', 'bg-slate-700 text-slate-300 border-slate-600'];
+      return `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border ${cls}">${label}</span>`;
+    }
+
+    function statusBadge(status) {
+      const map = {
+        draft: 'bg-slate-700/60 text-slate-300 border-slate-600',
+        assigned: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+        in_progress: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        pending_review: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        completed: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        on_hold: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+        cancelled: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        pass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        fail: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        out_of_spec: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        pending: 'bg-slate-700/60 text-slate-300 border-slate-600'
+      };
+      const label = status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${map[status] || map.draft}">${label}</span>`;
+    }
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+        warning: 'border-amber-500/40 bg-amber-950/90 text-amber-100',
+        info: 'border-blue-500/40 bg-slate-900/95 text-slate-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-medium animate-slide-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.remove(); }, 3600);
+    }
+
+    function openModal(html) {
+      const root = document.getElementById('modalRoot');
+      document.getElementById('modalContent').innerHTML = html;
+      root.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').classList.add('hidden');
+      if (moveMiniMap) {
+        moveMiniMap.remove();
+        moveMiniMap = null;
+        moveMiniMarker = null;
+      }
+    }
+
+    // =========================================================================
+    // 4. ROLE SWITCHING, OFFLINE MODE & NAVIGATION
+    // =========================================================================
+    let mainMap = null;
+    let mapMarkersLayer = null;
+    let mapTrailLayer = null;
+    let moveMiniMap = null;
+    let moveMiniMarker = null;
+    let wtChartInstance = null;
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function openInstallHintModal() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt = null;
+        return;
+      }
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-3">
+            <h3 class="text-lg font-bold text-white">Install HydroRig CMMS</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed">Open this app as a standalone mobile web app on your field device for quick offline-ready access:</p>
+          <ul class="mt-3 space-y-2 text-xs text-slate-400">
+            <li class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800"><strong class="text-white">iOS (Safari):</strong> Tap the <strong>Share</strong> icon, then choose <strong>Add to Home Screen</strong>.</li>
+            <li class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800"><strong class="text-white">Android (Chrome):</strong> Tap the <strong>Menu (⋮)</strong> button, then select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+          </ul>
+          <div class="flex justify-end mt-5">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">Got it</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function switchRole(role) {
+      state.currentRole = role;
+      if (state.activeView === 'admin' && !canViewAudit()) {
+        state.activeView = 'dashboard';
+      }
+      saveState();
+      renderApp();
+      showToast(`Switched active role to ${ROLE_PROFILES[role].title}`, 'info');
+    }
+
+    function switchView(view) {
+      if (view === 'admin' && !canViewAudit()) {
+        showToast('RBAC & Audit Logs are restricted for this role.', 'warning');
+        return;
+      }
+      state.activeView = view;
+      saveState();
+      renderApp();
+    }
+
+    function toggleOfflineMode() {
+      state.offlineMode = !state.offlineMode;
+      if (!state.offlineMode && state.offlineQueue.length > 0) {
+        const synced = state.offlineQueue.length;
+        state.offlineQueue = [];
+        showToast(`Back online! Synced ${synced} queued field update(s).`, 'success');
+      } else if (state.offlineMode) {
+        showToast('Offline field mode enabled. Technician updates will queue locally.', 'warning');
+      }
+      saveState();
+      renderHeaderStatus();
+    }
+
+    function renderHeaderStatus() {
+      document.getElementById('roleSwitcher').value = state.currentRole;
+      const profile = ROLE_PROFILES[state.currentRole];
+      document.getElementById('sidebarUserName').textContent = profile.name;
+      document.getElementById('sidebarUserScope').textContent = profile.scope;
+
+      const btn = document.getElementById('offlineToggleBtn');
+      const dot = document.getElementById('offlineDot');
+      const label = document.getElementById('offlineLabel');
+      const qBadge = document.getElementById('offlineQueueCount');
+
+      if (state.offlineMode) {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        label.textContent = 'Offline';
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-700/80 bg-slate-900/70 text-slate-300 cursor-pointer hover:border-slate-500';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'Online';
+      }
+
+      if (state.offlineQueue.length > 0) {
+        qBadge.textContent = `${state.offlineQueue.length} queued`;
+        qBadge.classList.remove('hidden');
+      } else {
+        qBadge.classList.add('hidden');
+      }
+    }
+
+    function renderNavigation() {
+      const navItems = [
+        { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+        { id: 'map', label: 'Map View', shortLabel: 'Map', icon: 'M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7' },
+        { id: 'assets', label: 'Assets & Rigs', shortLabel: 'Assets', icon: 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z M15 11a3 3 0 11-6 0 3 3 0 016 0z' },
+        { id: 'work_orders', label: 'Work Orders', shortLabel: 'Jobs', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01' },
+        { id: 'pm_schedules', label: 'PM Schedules', shortLabel: 'PMs', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
+        { id: 'water_tests', label: 'Water Tests & QA', shortLabel: 'QA', icon: 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z' },
+        ...(canViewAudit() ? [{ id: 'admin', label: 'RBAC & Audit Logs', shortLabel: 'Audit', icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' }] : [])
+      ];
+
+      document.getElementById('desktopNav').innerHTML = navItems.map(item => {
+        const active = state.activeView === item.id;
+        return `
+          <button onclick="switchView('${item.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+            active
+              ? 'bg-blue-600/20 text-white border border-blue-500/40 shadow-sm'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+          }">
+            <svg class="w-4 h-4 ${active ? 'text-cyan-400' : 'text-slate-500'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="${item.icon}"/>
+            </svg>
+            ${item.label}
+          </button>`;
+      }).join('');
+
+      document.getElementById('mobileNav').innerHTML = navItems.map(item => {
+        const active = state.activeView === item.id;
+        return `
+          <button onclick="switchView('${item.id}')" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+            active
+              ? 'bg-blue-600/25 text-white border-blue-500/40'
+              : 'text-slate-400 bg-slate-900/60 border-slate-800'
+          }">
+            ${item.label}
+          </button>`;
+      }).join('');
+
+      const bottomItems = [
+        navItems[0], // Dashboard
+        navItems[1], // Map
+        navItems[3], // Jobs
+        navItems[2], // Assets
+        navItems[5]  // QA
+      ];
+      document.getElementById('bottomNav').innerHTML = bottomItems.map(item => {
+        const active = state.activeView === item.id;
+        return `
+          <button onclick="switchView('${item.id}')" class="flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-all ${
+            active ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+          }">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="${item.icon}"/>
+            </svg>
+            <span class="text-[10px] font-semibold tracking-tight">${item.shortLabel}</span>
+          </button>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. VIEWS
+    // =========================================================================
+    function renderApp() {
+      if (state.activeView !== 'map' && mainMap) {
+        mainMap.remove();
+        mainMap = null;
+        mapMarkersLayer = null;
+        mapTrailLayer = null;
+      }
+      if (wtChartInstance) {
+        wtChartInstance.destroy();
+        wtChartInstance = null;
+      }
+      renderHeaderStatus();
+      renderNavigation();
+      const main = document.getElementById('mainContent');
+      let html = '';
+      switch (state.activeView) {
+        case 'dashboard':
+          html = renderDashboardView();
+          break;
+        case 'map':
+          html = renderMapView();
+          setTimeout(initMainMap, 40);
+          break;
+        case 'assets': html = renderAssetsView(); break;
+        case 'work_orders': html = renderWorkOrdersView(); break;
+        case 'pm_schedules': html = renderPMSchedulesView(); break;
+        case 'water_tests':
+          html = renderWaterTestsView();
+          setTimeout(initWaterTestChart, 40);
+          break;
+        case 'admin': html = renderAdminView(); break;
+      }
+      main.innerHTML = html + '<div class="h-24 md:h-10 w-full shrink-0" aria-hidden="true"></div>';
+    }
+
+    function getWaterTestLocationName(test) {
+      const wo = state.work_orders.find(w => w.id === test.work_order_id);
+      if (!wo) return 'Unassigned Location';
+      const asset = getAsset(wo.asset_id);
+      const loc = getLocationById(asset, wo.location_history_id);
+      return loc ? loc.location_name : (asset ? asset.asset_code : 'Unknown Location');
+    }
+
+    function initWaterTestChart(metric, locationFilter) {
+      const canvas = document.getElementById('wtTrendChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (wtChartInstance) wtChartInstance.destroy();
+
+      const selectedMetric = metric || state.wtChartMetric || 'TDS';
+      const selectedLocation = locationFilter !== undefined ? locationFilter : (state.wtChartLocation || 'all');
+      state.wtChartMetric = selectedMetric;
+      state.wtChartLocation = selectedLocation;
+      saveState();
+
+      const ordered = [...state.water_tests].reverse();
+      const filteredTests = selectedLocation === 'all'
+        ? ordered
+        : ordered.filter(t => getWaterTestLocationName(t) === selectedLocation);
+
+      const meta = getParamMeta(selectedMetric);
+      const palette = ['#38bdf8', '#f59e0b', '#34d399', '#f43f5e', '#a78bfa', '#fb923c'];
+
+      const locations = selectedLocation === 'all'
+        ? Array.from(new Set(filteredTests.map(t => getWaterTestLocationName(t))))
+        : [selectedLocation];
+
+      const labels = filteredTests.map(t => t.sample_id);
+      const datasets = locations.map((locName, idx) => {
+        const color = palette[idx % palette.length];
+        return {
+          label: `${locName} (${selectedMetric}${meta.unit ? ` · ${meta.unit}` : ''})`,
+          data: filteredTests.map(t => {
+            if (getWaterTestLocationName(t) !== locName) return null;
+            const raw = t.parameters ? t.parameters[selectedMetric] : undefined;
+            return raw !== undefined ? Number(raw) : null;
+          }),
+          borderColor: color,
+          backgroundColor: color + '26',
+          borderWidth: 2.5,
+          pointBackgroundColor: color,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          spanGaps: true,
+          fill: locations.length === 1,
+          tension: 0.35
+        };
+      });
+
+      // Add dashed Max Threshold reference line
+      if (labels.length > 0 && meta.max !== undefined) {
+        datasets.push({
+          label: `Max Limit (${meta.max} ${meta.unit})`,
+          data: labels.map(() => meta.max),
+          borderColor: '#f43f5e',
+          borderWidth: 1.5,
+          borderDash: [6, 6],
+          pointRadius: 0,
+          fill: false,
+          tension: 0
+        });
+      }
+
+      wtChartInstance = new Chart(canvas, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#cbd5e1', font: { size: 11 } }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: '#94a3b8', font: { size: 11 } },
+              grid: { color: 'rgba(148, 163, 184, 0.08)' }
+            },
+            y: {
+              beginAtZero: selectedMetric !== 'pH',
+              ticks: { color: '#94a3b8', font: { size: 11 } },
+              grid: { color: 'rgba(148, 163, 184, 0.08)' }
+            }
+          }
+        }
+      });
+    }
+
+    // --- 5A-1. DASHBOARD VIEW ---
+    function renderDashboardView() {
+      const profile = ROLE_PROFILES[state.currentRole];
+      const activeRigs = state.assets.filter(a => a.mobility === 'mobile').length;
+      const fixedSites = state.assets.filter(a => a.mobility === 'fixed').length;
+      const openWOs = state.work_orders.filter(w => !['completed', 'cancelled'].includes(w.status)).length;
+      const pendingQA = state.water_tests.filter(t => !t.is_locked).length;
+      const visibleWOs = getVisibleWorkOrders().slice(0, 4);
+      const recentAudits = state.audit_logs.slice(0, 4);
+
+      return `
+        <div class="space-y-6 animate-slide-in">
+          <div class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-700/80">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-xl sm:text-2xl font-bold text-white">Welcome back, ${escapeHtml(profile.name.split(' ')[0])}</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${profile.badgeClass}">${escapeHtml(profile.title)}</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">${escapeHtml(profile.scope)}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="switchView('map')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold transition-all">
+                Open Map View
+              </button>
+              ${canCreateWorkOrder() ? `
+                <button onclick="openNewWorkOrderModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all">
+                  + New Work Order
+                </button>
+              ` : `
+                <button onclick="switchView('work_orders')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all">
+                  View Assigned Jobs
+                </button>
+              `}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="glass-card rounded-2xl p-4 sm:p-5">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Mobile Rigs</div>
+              <div class="text-2xl sm:text-3xl font-bold text-white mt-1.5">${activeRigs}</div>
+              <div class="text-[11px] text-emerald-400 mt-1">${fixedSites} fixed facility site${fixedSites === 1 ? '' : 's'}</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 sm:p-5">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Open Work Orders</div>
+              <div class="text-2xl sm:text-3xl font-bold text-white mt-1.5">${openWOs}</div>
+              <div class="text-[11px] text-blue-300 mt-1">${state.work_orders.length} total logged</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 sm:p-5">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pending QA Review</div>
+              <div class="text-2xl sm:text-3xl font-bold text-amber-300 mt-1.5">${pendingQA}</div>
+              <div class="text-[11px] text-slate-400 mt-1">Awaiting lock sign-off</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 sm:p-5">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">PM Schedules</div>
+              <div class="text-2xl sm:text-3xl font-bold text-cyan-300 mt-1.5">${state.pm_schedules.filter(p => p.active).length}</div>
+              <div class="text-[11px] text-slate-400 mt-1">Active recurring plans</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            <div class="glass-card rounded-2xl">
+              <div class="px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/50 rounded-t-2xl flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-white">Recent Work Orders</h3>
+                <button onclick="switchView('work_orders')" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium">View all →</button>
+              </div>
+              <div class="divide-y divide-slate-800/60">
+                ${visibleWOs.length === 0 ? `
+                  <div class="p-5 text-xs text-slate-500 text-center">No work orders assigned for this role.</div>
+                ` : visibleWOs.map(wo => {
+                  const asset = getAsset(wo.asset_id);
+                  const snapLoc = getLocationById(asset, wo.location_history_id);
+                  return `
+                    <div onclick="switchView('work_orders'); openWorkOrderDetailModal('${wo.id}');" class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-800/30 transition-colors cursor-pointer">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-xs font-bold text-white">${escapeHtml(wo.wo_number)}</span>
+                          <span class="text-xs text-cyan-400 font-medium">${escapeHtml(asset ? asset.asset_code : '—')}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(snapLoc ? snapLoc.location_name : 'Unknown location')}</div>
+                      </div>
+                      ${statusBadge(wo.status)}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl">
+              <div class="px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/50 rounded-t-2xl flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-white">Recent Audit Activity</h3>
+                ${canViewAudit() ? `<button onclick="switchView('admin')" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium">Full log →</button>` : ''}
+              </div>
+              <div class="divide-y divide-slate-800/60">
+                ${recentAudits.map(log => `
+                  <div class="px-5 py-3.5 hover:bg-slate-800/20 transition-colors">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono text-[11px] text-cyan-300 font-semibold">${escapeHtml(log.action)}</span>
+                      <span class="text-[10px] text-slate-500 whitespace-nowrap">${formatDateTime(log.timestamp)}</span>
+                    </div>
+                    <div class="text-xs text-slate-300 mt-1">${escapeHtml(log.details)}</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(log.actor)} · ${escapeHtml(log.entity)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5A-2. INTERACTIVE MAP VIEW ---
+    function getUniqueBasins() {
+      const set = new Set();
+      state.assets.forEach(a => {
+        const loc = getActiveLocation(a);
+        if (loc && loc.basin_or_region) set.add(loc.basin_or_region);
+      });
+      return Array.from(set);
+    }
+
+    function renderMapView() {
+      if (!state.mapFilters) {
+        state.mapFilters = { industry: 'all', mobility: 'all', basin: 'all', showTrail: true, selectedAssetId: 'ast-1' };
+      }
+      const f = state.mapFilters;
+      const basins = getUniqueBasins();
+      const selectedAsset = state.assets.find(a => a.id === f.selectedAssetId) || state.assets[0];
+
+      return `
+        <div class="space-y-4 animate-slide-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-white">Interactive Asset Map</h2>
+              <p class="text-sm text-slate-400 mt-0.5">Track mobile rigs, fixed sites, and historical relocation trails across basins.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl glass-card border border-slate-700/80 text-xs font-medium text-slate-200 cursor-pointer select-none min-h-[40px]">
+              <input type="checkbox" ${f.showTrail ? 'checked' : ''} onchange="toggleMapTrail(this.checked)" class="rounded bg-slate-900 border-slate-600 text-cyan-500 focus:ring-0" />
+              <span>Show Relocation History Trail</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2 overflow-x-auto pb-1">
+            <select onchange="updateMapFilter('industry', this.value)" class="shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-medium text-white focus:outline-none">
+              <option value="all" ${f.industry==='all'?'selected':''}>All Industries</option>
+              <option value="oil_and_gas" ${f.industry==='oil_and_gas'?'selected':''}>Oil &amp; Gas</option>
+              <option value="municipal" ${f.industry==='municipal'?'selected':''}>Municipal</option>
+              <option value="manufacturing" ${f.industry==='manufacturing'?'selected':''}>Manufacturing</option>
+              <option value="industrial" ${f.industry==='industrial'?'selected':''}>Industrial</option>
+            </select>
+            <select onchange="updateMapFilter('mobility', this.value)" class="shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-medium text-white focus:outline-none">
+              <option value="all" ${f.mobility==='all'?'selected':''}>All Mobility</option>
+              <option value="mobile" ${f.mobility==='mobile'?'selected':''}>Mobile Rigs</option>
+              <option value="fixed" ${f.mobility==='fixed'?'selected':''}>Fixed Sites</option>
+            </select>
+            <select onchange="updateMapFilter('basin', this.value)" class="shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-medium text-white focus:outline-none">
+              <option value="all" ${f.basin==='all'?'selected':''}>All Basins / Regions</option>
+              ${basins.map(b => `<option value="${escapeHtml(b)}" ${f.basin===b?'selected':''}>${escapeHtml(b)}</option>`).join('')}
+            </select>
+            <select onchange="updateMapFilter('selectedAssetId', this.value)" class="shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-medium text-cyan-300 focus:outline-none">
+              ${state.assets.map(a => `<option value="${a.id}" ${selectedAsset && selectedAsset.id===a.id?'selected':''}>Trail: ${escapeHtml(a.asset_code)} (${a.location_history.length} pts)</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="glass-card rounded-2xl border border-slate-700/80 shadow-xl">
+            <div id="cmmsMap" class="w-full h-[52vh] min-h-[320px] sm:h-[58vh] md:h-[62vh] z-10 rounded-t-2xl overflow-hidden"></div>
+            <div class="px-4 py-2.5 bg-slate-950/80 border-t border-slate-800/80 rounded-b-2xl flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Mobile Rig</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Fixed Municipal/Mfg</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Active WO Alert</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-4 border-t-2 border-dashed border-sky-400"></span> Relocation Trail</span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-500">OpenStreetMap · No API Key · Offline Grid Ready</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateMapFilter(key, val) {
+      state.mapFilters[key] = val;
+      saveState();
+      if (mainMap) renderMapLayers();
+      else renderApp();
+    }
+
+    function toggleMapTrail(checked) {
+      state.mapFilters.showTrail = checked;
+      saveState();
+      renderMapLayers();
+    }
+
+    function initMainMap() {
+      const container = document.getElementById('cmmsMap');
+      if (!container || typeof L === 'undefined') return;
+      if (mainMap) {
+        mainMap.remove();
+        mainMap = null;
+      }
+      mainMap = L.map('cmmsMap', { zoomControl: true }).setView([30.5, -99.5], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+      }).addTo(mainMap);
+      mapMarkersLayer = L.layerGroup().addTo(mainMap);
+      mapTrailLayer = L.layerGroup().addTo(mainMap);
+      renderMapLayers();
+      setTimeout(() => { if (mainMap) mainMap.invalidateSize(); }, 200);
+    }
+
+    function renderMapLayers() {
+      if (!mainMap || !mapMarkersLayer || !mapTrailLayer) return;
+      mapMarkersLayer.clearLayers();
+      mapTrailLayer.clearLayers();
+      const f = state.mapFilters;
+      const bounds = [];
+
+      const filtered = state.assets.filter(a => {
+        const loc = getActiveLocation(a);
+        if (f.industry !== 'all' && a.industry !== f.industry) return false;
+        if (f.mobility !== 'all' && a.mobility !== f.mobility) return false;
+        if (f.basin !== 'all' && loc.basin_or_region !== f.basin) return false;
+        return true;
+      });
+
+      filtered.forEach(asset => {
+        const loc = getActiveLocation(asset);
+        const activeWOs = state.work_orders.filter(w => w.asset_id === asset.id && !['completed', 'cancelled'].includes(w.status));
+        const hasPendingQA = activeWOs.some(w => w.status === 'pending_review');
+        const bgColor = hasPendingQA ? '#f59e0b' : asset.mobility === 'mobile' ? '#3b82f6' : '#06b6d4';
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-marker-icon" style="width:32px;height:32px;background:${bgColor};">${escapeHtml(asset.asset_code.split('-').pop())}</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16],
+          popupAnchor: [0, -16]
+        });
+
+        const moveBtn = canMoveAsset(asset)
+          ? `<button onclick="openMoveRigModal('${asset.id}')" style="background:#2563eb;color:#fff;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:600;border:none;cursor:pointer;">Move Rig</button>`
+          : '';
+        const jobBtn = `<button onclick="switchView('work_orders')" style="background:#1e293b;color:#e2e8f0;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:500;border:1px solid #334155;cursor:pointer;">View Jobs (${activeWOs.length})</button>`;
+
+        const popupHtml = `
+          <div style="min-width:220px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span style="font-family:monospace;font-weight:700;color:#38bdf8;font-size:12px;">${escapeHtml(asset.asset_code)}</span>
+              <span style="font-size:10px;text-transform:uppercase;padding:2px 6px;border-radius:999px;background:rgba(59,130,246,0.18);color:#93c5fd;">${asset.mobility}</span>
+            </div>
+            <div style="font-weight:700;font-size:14px;color:#fff;margin-top:4px;">${escapeHtml(asset.name)}</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${escapeHtml(getAccount(asset.account_id).name)}</div>
+            <div style="margin-top:8px;padding:8px;border-radius:8px;background:rgba(15,23,42,0.8);border:1px solid rgba(51,65,85,0.6);font-size:11px;">
+              <div style="color:#fff;font-weight:600;">${escapeHtml(loc.location_name)}</div>
+              <div style="color:#94a3b8;margin-top:2px;">${escapeHtml(loc.basin_or_region)}</div>
+              <div style="font-family:monospace;color:#64748b;margin-top:2px;">${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}</div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
+              ${moveBtn}
+              ${jobBtn}
+            </div>
+          </div>
+        `;
+
+        const marker = L.marker([loc.latitude, loc.longitude], { icon }).bindPopup(popupHtml);
+        marker.on('click', () => {
+          state.mapFilters.selectedAssetId = asset.id;
+          saveState();
+          if (state.mapFilters.showTrail) renderTrailForAsset(asset);
+        });
+        marker.addTo(mapMarkersLayer);
+        bounds.push([loc.latitude, loc.longitude]);
+      });
+
+      if (f.showTrail) {
+        const trailAsset = state.assets.find(a => a.id === f.selectedAssetId) || filtered[0];
+        if (trailAsset) renderTrailForAsset(trailAsset);
+      }
+
+      if (bounds.length > 0) {
+        mainMap.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 });
+      }
+    }
+
+    function renderTrailForAsset(asset) {
+      mapTrailLayer.clearLayers();
+      if (!asset || !asset.location_history || asset.location_history.length < 2) return;
+      const latlngs = asset.location_history.map(h => [h.latitude, h.longitude]);
+      L.polyline(latlngs, {
+        color: '#38bdf8',
+        weight: 2.5,
+        dashArray: '6, 8',
+        opacity: 0.9
+      }).addTo(mapTrailLayer);
+
+      asset.location_history.forEach((h, idx) => {
+        const pinIcon = L.divIcon({
+          className: '',
+          html: `<div class="history-pin">${idx + 1}</div>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        });
+        L.marker([h.latitude, h.longitude], { icon: pinIcon })
+          .bindPopup(`<div style="font-size:12px;"><strong>Stop #${idx + 1}:</strong> ${escapeHtml(h.location_name)}<br><span style="color:#94a3b8;font-size:11px;">${formatDate(h.effective_from)} → ${formatDate(h.effective_to)}</span></div>`)
+          .addTo(mapTrailLayer);
+      });
+    }
+
+    // --- 5B. ASSETS & RIG LOCATIONS ---
+    function renderAssetsView() {
+      return `
+        <div class="space-y-6 animate-slide-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-white">Assets &amp; Rig Locations</h2>
+              <p class="text-sm text-slate-400 mt-0.5">Configure selectable water-test parameters &amp; threshold limits per site. Moving a rig preserves locked work order snapshots.</p>
+            </div>
+            ${canManageAssets() ? `
+              <button onclick="openAssetFormModal()" class="shrink-0 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px] transition-all">
+                + Add Asset
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            ${state.assets.map(asset => {
+              const acc = getAccount(asset.account_id);
+              const loc = getActiveLocation(asset);
+              const moveAllowed = canMoveAsset(asset);
+              const editAllowed = canEditAsset(asset);
+              const paramCount = (asset.selected_parameters || []).length;
+              return `
+                <div onclick="openAssetDetailModal('${asset.id}')" class="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between transition-all cursor-pointer">
+                  <div>
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-sm font-bold text-cyan-400">${escapeHtml(asset.asset_code)}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
+                            asset.mobility === 'mobile'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : 'bg-slate-700/60 text-slate-300 border-slate-600'
+                          }">${asset.mobility}</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mt-1">${escapeHtml(asset.name)}</h3>
+                        <p class="text-xs text-slate-400">${escapeHtml(acc.name)}</p>
+                      </div>
+                      ${industryBadge(asset.industry)}
+                    </div>
+
+                    <div class="mt-4 p-3.5 rounded-xl bg-slate-900/70 border border-slate-800/80 space-y-1.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Active Location</div>
+                        <span class="text-[10px] font-mono text-cyan-300">${paramCount}/30 params</span>
+                      </div>
+                      <div class="text-sm font-semibold text-white">${escapeHtml(loc.location_name)}</div>
+                      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                        <span>Region: <strong class="text-slate-300">${escapeHtml(loc.basin_or_region)}</strong></span>
+                        <span class="font-mono">${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-500">Effective since ${formatDate(loc.effective_from)} · Updated by ${escapeHtml(loc.updated_by)}</div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 flex flex-wrap items-center gap-2" onclick="event.stopPropagation()">
+                    ${editAllowed ? `
+                      <button onclick="openAssetFormModal('${asset.id}')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold transition-all">
+                        Edit Asset
+                      </button>
+                      <button onclick="openAssetParamsModal('${asset.id}')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold transition-all">
+                        Parameters &amp; Limits (${paramCount})
+                      </button>
+                    ` : ''}
+                    ${moveAllowed ? `
+                      <button onclick="openMoveRigModal('${asset.id}')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all">
+                        Move Rig
+                      </button>
+                    ` : asset.mobility === 'fixed' ? `
+                      <span class="px-3 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-400 text-xs">Fixed location (locked)</span>
+                    ` : `
+                      <span class="px-3 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-500 text-xs">Move restricted</span>
+                    `}
+                    <button onclick="openLocationHistoryModal('${asset.id}')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-all">
+                      History (${asset.location_history.length})
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function openAssetParamsModal(assetId) {
+      const asset = getAsset(assetId);
+      if (!asset || !canEditAsset(asset)) {
+        showToast('Configuring site parameters is restricted for this role.', 'warning');
+        return;
+      }
+      const selected = new Set(asset.selected_parameters || ['pH', 'TDS', 'H2S']);
+
+      openModal(`
+        <div class="p-5 sm:p-6">
+          <div class="flex items-start justify-between mb-3">
+            <div>
+              <h3 class="text-lg font-bold text-white">Parameters &amp; Thresholds — ${escapeHtml(asset.asset_code)}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Select from 30 available water-quality parameters and set custom min/max limits for this site.</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <form onsubmit="submitAssetParams(event, '${asset.id}')" class="space-y-3">
+            <div class="max-h-[56vh] overflow-y-auto pr-1 space-y-2">
+              ${PARAMETER_CATALOG.map(p => {
+                const isChecked = selected.has(p.key);
+                const th = getAssetThreshold(asset, p.key);
+                return `
+                  <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer flex-1 min-w-[180px]">
+                      <input type="checkbox" name="paramCheck" value="${p.key}" ${isChecked ? 'checked' : ''} class="rounded bg-slate-950 border-slate-600 text-cyan-500 focus:ring-0" />
+                      <span class="font-semibold">${escapeHtml(p.label)}</span>
+                      <span class="text-[10px] font-mono text-slate-500">(${escapeHtml(p.unit)})</span>
+                    </label>
+                    <div class="flex items-center gap-1.5 text-[11px]">
+                      <span class="text-slate-500">Min</span>
+                      <input type="number" step="0.01" id="min_${p.key}" value="${th.min}" class="w-16 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-[11px]" />
+                      <span class="text-slate-500">Max</span>
+                      <input type="number" step="0.01" id="max_${p.key}" value="${th.max}" class="w-16 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-[11px]" />
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium min-h-[40px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px]">Save Parameters</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitAssetParams(e, assetId) {
+      e.preventDefault();
+      const asset = getAsset(assetId);
+      if (!asset) return;
+      const checked = Array.from(document.querySelectorAll('input[name="paramCheck"]:checked')).map(el => el.value);
+      asset.selected_parameters = checked;
+      asset.thresholds = {};
+      PARAMETER_CATALOG.forEach(p => {
+        const minEl = document.getElementById(`min_${p.key}`);
+        const maxEl = document.getElementById(`max_${p.key}`);
+        if (minEl && maxEl) {
+          asset.thresholds[p.key] = { min: parseFloat(minEl.value), max: parseFloat(maxEl.value) };
+        }
+      });
+      addAuditLog('asset.parameters_updated', asset.asset_code, `Updated selectable parameters (${checked.length} enabled) & threshold limits.`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Saved ${checked.length} parameters for ${asset.asset_code}`, 'success');
+    }
+
+    function openAssetFormModal(assetId = null) {
+      const isEdit = Boolean(assetId);
+      const asset = isEdit ? getAsset(assetId) : null;
+
+      if (isEdit && !canEditAsset(asset)) {
+        showToast(`Editing restricted for ${ROLE_PROFILES[state.currentRole].title}.`, 'warning');
+        return;
+      }
+      if (!isEdit && !canManageAssets()) {
+        showToast(`Creating assets is restricted for ${ROLE_PROFILES[state.currentRole].title}.`, 'warning');
+        return;
+      }
+
+      const availableAccounts = state.currentRole === 'account_manager'
+        ? state.accounts.filter(a => ROLE_PROFILES.account_manager.assignedAccounts.includes(a.id))
+        : state.accounts;
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">${isEdit ? `Edit ${escapeHtml(asset.asset_code)}` : 'Add New Asset'}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">${isEdit ? 'Update metadata for this rig or fixed facility.' : 'Register a new mobile rig or fixed facility with its initial location.'}</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <form onsubmit="submitAssetForm(event, ${isEdit ? `'${asset.id}'` : 'null'})" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Asset Code</label>
+                <input id="assetCode" required placeholder="e.g. RIG-509" value="${isEdit ? escapeHtml(asset.asset_code) : ''}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Mobility</label>
+                <select id="assetMobility" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none">
+                  <option value="mobile" ${!isEdit || asset.mobility === 'mobile' ? 'selected' : ''}>Mobile Rig (relocatable)</option>
+                  <option value="fixed" ${isEdit && asset.mobility === 'fixed' ? 'selected' : ''}>Fixed Facility (locked)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Asset Name</label>
+              <input id="assetName" required placeholder="e.g. Helmerich & Payne FlexRig 509" value="${isEdit ? escapeHtml(asset.name) : ''}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Account / Customer</label>
+                <select id="assetAccount" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none">
+                  ${availableAccounts.map(acc => `<option value="${acc.id}" ${isEdit && asset.account_id === acc.id ? 'selected' : ''}>${escapeHtml(acc.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Industry</label>
+                <select id="assetIndustry" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none">
+                  <option value="oil_and_gas" ${isEdit && asset.industry === 'oil_and_gas' ? 'selected' : ''}>Oil &amp; Gas</option>
+                  <option value="municipal" ${isEdit && asset.industry === 'municipal' ? 'selected' : ''}>Municipal</option>
+                  <option value="manufacturing" ${isEdit && asset.industry === 'manufacturing' ? 'selected' : ''}>Manufacturing</option>
+                  <option value="industrial" ${isEdit && asset.industry === 'industrial' ? 'selected' : ''}>Industrial</option>
+                </select>
+              </div>
+            </div>
+
+            ${!isEdit ? `
+              <div class="pt-2 border-t border-slate-800 space-y-3">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Initial Location</div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-300 mb-1">Location / Pad Name</label>
+                  <input id="assetInitLoc" required placeholder="e.g. Pad 04A - Permian Basin" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-300 mb-1">Basin / Region</label>
+                  <input id="assetInitBasin" required value="Permian Basin" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Latitude</label>
+                    <input id="assetInitLat" type="number" step="0.0001" required value="31.9500" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:border-blue-500 focus:outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Longitude</label>
+                    <input id="assetInitLng" type="number" step="0.0001" required value="-102.1000" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:border-blue-500 focus:outline-none" />
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="flex justify-end gap-2 pt-3">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium min-h-[42px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold min-h-[42px]">${isEdit ? 'Save Changes' : 'Create Asset'}</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitAssetForm(e, assetId) {
+      e.preventDefault();
+      const code = document.getElementById('assetCode').value.trim().toUpperCase();
+      const name = document.getElementById('assetName').value.trim();
+      const accountId = document.getElementById('assetAccount').value;
+      const industry = document.getElementById('assetIndustry').value;
+      const mobility = document.getElementById('assetMobility').value;
+
+      if (assetId) {
+        const asset = getAsset(assetId);
+        if (!asset || !canEditAsset(asset)) return;
+        asset.asset_code = code;
+        asset.name = name;
+        asset.account_id = accountId;
+        asset.industry = industry;
+        asset.mobility = mobility;
+        addAuditLog('asset.updated', code, `Updated asset details (${name}, ${mobility}, ${industry}).`);
+        showToast(`Updated ${code}`, 'success');
+      } else {
+        if (!canManageAssets()) return;
+        const locName = document.getElementById('assetInitLoc').value.trim();
+        const basin = document.getElementById('assetInitBasin').value.trim();
+        const lat = parseFloat(document.getElementById('assetInitLat').value);
+        const lng = parseFloat(document.getElementById('assetInitLng').value);
+        const now = new Date().toISOString();
+        state.assets.unshift({
+          id: 'ast-' + Date.now(),
+          account_id: accountId,
+          asset_code: code,
+          name,
+          industry,
+          mobility,
+          selected_parameters: ['pH', 'TDS', 'H2S'],
+          thresholds: {},
+          location_history: [
+            {
+              id: 'loc-' + Date.now(),
+              location_name: locName,
+              basin_or_region: basin,
+              latitude: lat,
+              longitude: lng,
+              effective_from: now,
+              effective_to: null,
+              updated_by: ROLE_PROFILES[state.currentRole].name,
+              notes: 'Initial asset registration.'
+            }
+          ]
+        });
+        addAuditLog('asset.created', code, `Registered new ${mobility} asset "${name}" at ${locName}.`);
+        showToast(`Created ${code}`, 'success');
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+    }
+
+    function openAssetDetailModal(assetId) {
+      const asset = getAsset(assetId);
+      if (!asset) return;
+      const acc = getAccount(asset.account_id);
+      const loc = getActiveLocation(asset);
+      const moveAllowed = canMoveAsset(asset);
+      const editAllowed = canEditAsset(asset);
+      const wos = state.work_orders.filter(w => w.asset_id === asset.id);
+      const woIds = new Set(wos.map(w => w.id));
+      const tests = state.water_tests.filter(t => woIds.has(t.work_order_id));
+
+      openModal(`
+        <div class="p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-lg font-bold text-white font-mono">${escapeHtml(asset.asset_code)}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
+                  asset.mobility === 'mobile'
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-slate-700/60 text-slate-300 border-slate-600'
+                }">${asset.mobility}</span>
+                ${industryBadge(asset.industry)}
+              </div>
+              <p class="text-sm font-semibold text-slate-200 mt-1">${escapeHtml(asset.name)}</p>
+              <p class="text-xs text-slate-400">${escapeHtml(acc.name)}</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 mb-4">
+            <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-center">
+              <div class="text-lg font-bold text-white">${wos.length}</div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Work Orders</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-center">
+              <div class="text-lg font-bold text-cyan-300">${tests.length}</div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Water Tests</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-center">
+              <div class="text-lg font-bold text-emerald-300">${(asset.selected_parameters || []).length}</div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Parameters</div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 mb-4 space-y-1">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Current Active Location</div>
+            <div class="text-sm font-semibold text-white">${escapeHtml(loc.location_name)}</div>
+            <div class="text-xs text-slate-400">${escapeHtml(loc.basin_or_region)} · <span class="font-mono">${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}</span></div>
+            <div class="text-[11px] text-slate-500">Effective since ${formatDate(loc.effective_from)} · Updated by ${escapeHtml(loc.updated_by)}</div>
+          </div>
+
+          <div class="mb-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Recent Work Orders (${wos.length})</div>
+            ${wos.length === 0 ? `
+              <div class="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-xs text-slate-500">No work orders logged for this asset yet.</div>
+            ` : `
+              <div class="space-y-2">
+                ${wos.slice(0, 4).map(wo => {
+                  const snapLoc = getLocationById(asset, wo.location_history_id);
+                  return `
+                    <div onclick="closeModal(); switchView('work_orders'); openWorkOrderDetailModal('${wo.id}');" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-blue-500/40 flex items-center justify-between gap-2 cursor-pointer transition-colors">
+                      <div class="min-w-0">
+                        <div class="font-mono text-xs font-bold text-white">${escapeHtml(wo.wo_number)}</div>
+                        <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(snapLoc ? snapLoc.location_name : 'N/A')}</div>
+                      </div>
+                      ${statusBadge(wo.status)}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-800">
+            ${editAllowed ? `
+              <button onclick="closeModal(); openAssetParamsModal('${asset.id}');" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold min-h-[40px]">Parameters</button>
+              <button onclick="closeModal(); openAssetFormModal('${asset.id}');" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold min-h-[40px]">Edit Asset</button>
+            ` : ''}
+            <button onclick="closeModal(); state.mapFilters.selectedAssetId='${asset.id}'; saveState(); switchView('map');" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold min-h-[40px]">View on Map</button>
+            ${moveAllowed ? `
+              <button onclick="closeModal(); openMoveRigModal('${asset.id}');" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px]">Move Rig</button>
+            ` : ''}
+            <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium min-h-[40px]">Close</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openMoveRigModal(assetId) {
+      const asset = getAsset(assetId);
+      if (!asset || asset.mobility === 'fixed') {
+        showToast('Fixed locations cannot be moved.', 'warning');
+        return;
+      }
+      const loc = getActiveLocation(asset);
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Move ${escapeHtml(asset.asset_code)}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Current: ${escapeHtml(loc.location_name)}</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+
+          <div class="mb-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs text-blue-200">
+            Existing Work Orders for this rig will stay <strong>locked</strong> to their original location snapshot for compliance traceability.
+          </div>
+
+          <form onsubmit="submitRigMove(event, '${asset.id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">New Location / Pad Name</label>
+              <input id="moveLocName" required placeholder="e.g. Pad 22A - Delaware Basin" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Basin / Region</label>
+              <input id="moveBasin" required value="${escapeHtml(loc.basin_or_region)}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Latitude</label>
+                <input id="moveLat" type="number" step="0.0001" required value="${(loc.latitude + 0.05).toFixed(4)}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Longitude</label>
+                <input id="moveLng" type="number" step="0.0001" required value="${(loc.longitude - 0.05).toFixed(4)}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:border-blue-500 focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-300">Pick New Coordinates on Map</label>
+                <span class="text-[10px] text-cyan-400">Tap/click map to place pin</span>
+              </div>
+              <div id="moveMiniMap" class="w-full h-40 rounded-xl border border-slate-700 overflow-hidden"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Move Notes</label>
+              <textarea id="moveNotes" rows="2" placeholder="Reason for relocation or rig-up schedule..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium min-h-[44px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold min-h-[44px]">Confirm Move &amp; Log</button>
+            </div>
+          </form>
+        </div>
+      `);
+
+      setTimeout(() => {
+        const el = document.getElementById('moveMiniMap');
+        if (!el || typeof L === 'undefined') return;
+        const startLat = parseFloat(document.getElementById('moveLat').value) || loc.latitude;
+        const startLng = parseFloat(document.getElementById('moveLng').value) || loc.longitude;
+        moveMiniMap = L.map('moveMiniMap', { zoomControl: true }).setView([startLat, startLng], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM', maxZoom: 19 }).addTo(moveMiniMap);
+        moveMiniMarker = L.marker([startLat, startLng], { draggable: true }).addTo(moveMiniMap);
+        const syncInputs = (latlng) => {
+          document.getElementById('moveLat').value = latlng.lat.toFixed(4);
+          document.getElementById('moveLng').value = latlng.lng.toFixed(4);
+        };
+        moveMiniMap.on('click', (ev) => {
+          moveMiniMarker.setLatLng(ev.latlng);
+          syncInputs(ev.latlng);
+        });
+        moveMiniMarker.on('dragend', () => syncInputs(moveMiniMarker.getLatLng()));
+        setTimeout(() => moveMiniMap.invalidateSize(), 150);
+      }, 60);
+    }
+
+    function submitRigMove(e, assetId) {
+      e.preventDefault();
+      const asset = getAsset(assetId);
+      const prev = getActiveLocation(asset);
+      const now = new Date().toISOString();
+      const newName = document.getElementById('moveLocName').value.trim();
+      const newBasin = document.getElementById('moveBasin').value.trim();
+      const newLat = parseFloat(document.getElementById('moveLat').value);
+      const newLng = parseFloat(document.getElementById('moveLng').value);
+      const notes = document.getElementById('moveNotes').value.trim() || 'Relocation logged via CMMS.';
+
+      prev.effective_to = now;
+      asset.location_history.push({
+        id: 'loc-' + Date.now(),
+        location_name: newName,
+        basin_or_region: newBasin,
+        latitude: newLat,
+        longitude: newLng,
+        effective_from: now,
+        effective_to: null,
+        updated_by: ROLE_PROFILES[state.currentRole].name,
+        notes
+      });
+
+      addAuditLog('asset.moved', asset.asset_code, `Moved from ${prev.location_name} → ${newName}. Existing work orders remain locked to prior snapshots.`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`${asset.asset_code} moved to ${newName}`, 'success');
+    }
+
+    function openLocationHistoryModal(assetId) {
+      const asset = getAsset(assetId);
+      const history = [...asset.location_history].reverse();
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Location History — ${escapeHtml(asset.asset_code)}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(asset.name)}</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+            ${history.map(h => `
+              <div class="p-4 rounded-xl border ${h.effective_to === null ? 'bg-blue-500/10 border-blue-500/40' : 'bg-slate-900/70 border-slate-800'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-bold text-white">${escapeHtml(h.location_name)}</span>
+                  ${h.effective_to === null
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">ACTIVE</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">CLOSED</span>'}
+                </div>
+                <div class="text-xs text-slate-400 mt-1">${escapeHtml(h.basin_or_region)} · <span class="font-mono">${h.latitude.toFixed(4)}, ${h.longitude.toFixed(4)}</span></div>
+                <div class="text-[11px] text-slate-500 mt-1">${formatDate(h.effective_from)} → ${formatDate(h.effective_to)} · By ${escapeHtml(h.updated_by)}</div>
+                ${h.notes ? `<div class="text-xs text-slate-300 mt-2 italic">"${escapeHtml(h.notes)}"</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    // --- 5C. WORK ORDERS ---
+    function getVisibleWorkOrders() {
+      let list = state.work_orders;
+      if (state.currentRole === 'technician') {
+        list = list.filter(w => w.assigned_tech_id === ROLE_PROFILES.technician.id);
+      } else if (state.currentRole === 'account_manager') {
+        list = list.filter(w => ROLE_PROFILES.account_manager.assignedAccounts.includes(w.account_id));
+      }
+      if (state.woFilterStatus !== 'all') {
+        list = list.filter(w => w.status === state.woFilterStatus);
+      }
+      const q = (state.woSearchQuery || '').trim().toLowerCase();
+      if (q) {
+        list = list.filter(w => {
+          const asset = getAsset(w.asset_id);
+          const acc = getAccount(w.account_id);
+          const snapLoc = getLocationById(asset, w.location_history_id);
+          return (
+            w.wo_number.toLowerCase().includes(q) ||
+            (asset && asset.asset_code.toLowerCase().includes(q)) ||
+            (acc && acc.name.toLowerCase().includes(q)) ||
+            (snapLoc && snapLoc.location_name.toLowerCase().includes(q)) ||
+            (w.notes && w.notes.toLowerCase().includes(q))
+          );
+        });
+      }
+      return list;
+    }
+
+    function getRoleScopedWorkOrders() {
+      let list = state.work_orders;
+      if (state.currentRole === 'technician') {
+        list = list.filter(w => w.assigned_tech_id === ROLE_PROFILES.technician.id);
+      } else if (state.currentRole === 'account_manager') {
+        list = list.filter(w => ROLE_PROFILES.account_manager.assignedAccounts.includes(w.account_id));
+      }
+      return list;
+    }
+
+    function renderWorkOrdersView() {
+      const scopedAll = getRoleScopedWorkOrders();
+      const list = getVisibleWorkOrders();
+      const counts = {
+        all: scopedAll.length,
+        assigned: scopedAll.filter(w => w.status === 'assigned').length,
+        in_progress: scopedAll.filter(w => w.status === 'in_progress').length,
+        pending_review: scopedAll.filter(w => w.status === 'pending_review').length,
+        completed: scopedAll.filter(w => w.status === 'completed').length
+      };
+      const isBoard = state.woViewMode === 'board';
+
+      return `
+        <div class="space-y-5 animate-slide-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-white">Work Orders</h2>
+              <p class="text-sm text-slate-400 mt-0.5">
+                ${state.currentRole === 'technician' ? 'Showing your assigned field jobs only.' : 'Work orders lock their location snapshot at creation time.'}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center p-1 rounded-xl bg-slate-900 border border-slate-700/80">
+                <button onclick="state.woViewMode='table'; saveState(); renderApp();" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${!isBoard ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}">Table</button>
+                <button onclick="state.woViewMode='board'; saveState(); renderApp();" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${isBoard ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}">Board</button>
+              </div>
+              ${canCreateWorkOrder() ? `<button onclick="openNewWorkOrderModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[38px]">+ Create Work Order</button>` : ''}
+            </div>
+          </div>
+
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1.5 -mx-4 px-4 sm:mx-0 sm:px-0">
+              ${[
+                ['all', 'All', counts.all],
+                ['assigned', 'Assigned', counts.assigned],
+                ['in_progress', 'In Progress', counts.in_progress],
+                ['pending_review', 'Pending QA', counts.pending_review],
+                ['completed', 'Completed', counts.completed]
+              ].map(([key, label, cnt]) => {
+                const active = state.woFilterStatus === key;
+                return `
+                  <button onclick="state.woFilterStatus='${key}'; saveState(); renderApp();" class="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-full text-xs font-semibold border transition-all whitespace-nowrap ${
+                    active
+                      ? 'bg-blue-600/25 text-white border-blue-500/50 shadow-sm'
+                      : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-white'
+                  }">
+                    <span>${label}</span>
+                    <span class="px-1.5 py-0.5 rounded-full font-mono text-[10px] leading-none ${active ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800 text-slate-400'}">${cnt}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="relative w-full lg:w-72">
+              <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+              </svg>
+              <input
+                type="text"
+                value="${escapeHtml(state.woSearchQuery || '')}"
+                oninput="state.woSearchQuery=this.value; renderApp();"
+                placeholder="Search WO#, rig, pad, account..."
+                class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          ${isBoard ? renderWorkOrdersBoard(list) : renderWorkOrdersTable(list)}
+        </div>
+      `;
+    }
+
+    function renderWorkOrdersTable(list) {
+      return `
+        <div class="md:hidden space-y-3">
+          ${list.length === 0 ? `
+            <div class="glass-card rounded-2xl p-6 text-center text-sm text-slate-500">No work orders match the current filter.</div>
+          ` : list.map(wo => {
+            const asset = getAsset(wo.asset_id);
+            const snapLoc = getLocationById(asset, wo.location_history_id);
+            const curLoc = getActiveLocation(asset);
+            const rigMovedSince = snapLoc && curLoc && snapLoc.id !== curLoc.id;
+            return `
+              <div onclick="openWorkOrderDetailModal('${wo.id}')" class="glass-card rounded-2xl p-4 space-y-3 active:scale-[0.99] transition-transform cursor-pointer">
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <div class="font-mono text-xs font-bold text-white">${escapeHtml(wo.wo_number)}</div>
+                    <div class="text-sm font-semibold text-cyan-400 mt-0.5">${escapeHtml(asset.asset_code)}</div>
+                    <div class="text-[11px] text-slate-400 truncate">${escapeHtml(getAccount(wo.account_id).name)}</div>
+                  </div>
+                  <div class="shrink-0">${statusBadge(wo.status)}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800/80 space-y-1.5">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Locked Location Snapshot</div>
+                  <div class="text-xs font-medium text-slate-200">${escapeHtml(snapLoc ? snapLoc.location_name : 'N/A')}</div>
+                  ${rigMovedSince ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold leading-none bg-amber-500/15 text-amber-300 border border-amber-500/30">Rig moved since creation</span>` : ''}
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <span class="text-[11px] text-slate-400">Scheduled: <strong class="text-slate-300">${formatDate(wo.scheduled_at)}</strong></span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80" onclick="event.stopPropagation()">
+                  <button onclick="openWorkOrderDetailModal('${wo.id}')" class="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">Details</button>
+                  ${(state.currentRole === 'technician' || state.currentRole === 'admin') && wo.status === 'assigned' ? `
+                    <button onclick="updateWorkOrderStatus('${wo.id}', 'in_progress')" class="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold">Start Job</button>
+                  ` : ''}
+                  ${(state.currentRole === 'technician' || state.currentRole === 'admin') && ['assigned','in_progress'].includes(wo.status) ? `
+                    <button onclick="openLogTestModal('${wo.id}')" class="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">Log Test</button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="hidden md:block glass-card rounded-2xl">
+          <div class="overflow-x-auto rounded-2xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-900/50">
+                  <th class="px-4 py-3 font-semibold">WO #</th>
+                  <th class="px-4 py-3 font-semibold">Asset</th>
+                  <th class="px-4 py-3 font-semibold">Locked Location Snapshot</th>
+                  <th class="px-4 py-3 font-semibold">Status</th>
+                  <th class="px-4 py-3 font-semibold">Scheduled</th>
+                  <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60 text-sm">
+                ${list.length === 0 ? `
+                  <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No work orders match the current filter.</td></tr>
+                ` : list.map(wo => {
+                  const asset = getAsset(wo.asset_id);
+                  const snapLoc = getLocationById(asset, wo.location_history_id);
+                  const curLoc = getActiveLocation(asset);
+                  const rigMovedSince = snapLoc && curLoc && snapLoc.id !== curLoc.id;
+                  return `
+                    <tr class="hover:bg-slate-800/30 transition-colors cursor-pointer" onclick="openWorkOrderDetailModal('${wo.id}')">
+                      <td class="px-4 py-3.5 font-mono text-xs font-bold text-white whitespace-nowrap">${escapeHtml(wo.wo_number)}</td>
+                      <td class="px-4 py-3.5">
+                        <div class="font-semibold text-slate-200">${escapeHtml(asset.asset_code)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(getAccount(wo.account_id).name)}</div>
+                      </td>
+                      <td class="px-4 py-3.5">
+                        <div class="text-slate-200 text-xs font-medium">${escapeHtml(snapLoc ? snapLoc.location_name : 'N/A')}</div>
+                        ${rigMovedSince ? `<span class="inline-flex items-center mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold leading-none bg-amber-500/15 text-amber-300 border border-amber-500/30">Rig moved since creation</span>` : ''}
+                      </td>
+                      <td class="px-4 py-3.5">${statusBadge(wo.status)}</td>
+                      <td class="px-4 py-3.5 text-xs text-slate-400 whitespace-nowrap">${formatDate(wo.scheduled_at)}</td>
+                      <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1.5" onclick="event.stopPropagation()">
+                        <button onclick="openWorkOrderDetailModal('${wo.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium">Details</button>
+                        ${(state.currentRole === 'technician' || state.currentRole === 'admin') && wo.status === 'assigned' ? `
+                          <button onclick="updateWorkOrderStatus('${wo.id}', 'in_progress')" class="px-2.5 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 text-xs font-medium">Start Job</button>
+                        ` : ''}
+                        ${(state.currentRole === 'technician' || state.currentRole === 'admin') && ['assigned','in_progress'].includes(wo.status) ? `
+                          <button onclick="openLogTestModal('${wo.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium">Log Water Test</button>
+                        ` : ''}
+                        ${(state.currentRole === 'qa_reviewer' || state.currentRole === 'admin') && wo.status === 'pending_review' ? `
+                          <button onclick="switchView('water_tests')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-medium">Review QA</button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWorkOrdersBoard(list) {
+      const columns = [
+        { key: 'assigned', label: 'Assigned', accent: 'border-blue-500/40 text-blue-300' },
+        { key: 'in_progress', label: 'In Progress', accent: 'border-cyan-500/40 text-cyan-300' },
+        { key: 'pending_review', label: 'Pending QA', accent: 'border-amber-500/40 text-amber-300' },
+        { key: 'completed', label: 'Completed', accent: 'border-emerald-500/40 text-emerald-300' }
+      ];
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          ${columns.map(col => {
+            const items = list.filter(w => w.status === col.key);
+            return `
+              <div class="glass-card rounded-2xl p-3 flex flex-col gap-3">
+                <div class="flex items-center justify-between px-1 pb-2 border-b ${col.accent}">
+                  <span class="text-xs font-bold uppercase tracking-wider">${col.label}</span>
+                  <span class="font-mono text-[11px] text-slate-400">${items.length}</span>
+                </div>
+                <div class="space-y-2.5 min-h-[120px]">
+                  ${items.length === 0 ? `<div class="text-xs text-slate-600 text-center py-6">No jobs</div>` : items.map(wo => {
+                    const asset = getAsset(wo.asset_id);
+                    const snapLoc = getLocationById(asset, wo.location_history_id);
+                    const tech = state.users.find(u => u.id === wo.assigned_tech_id);
+                    return `
+                      <div onclick="openWorkOrderDetailModal('${wo.id}')" class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-blue-500/50 transition-all cursor-pointer space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-mono text-xs font-bold text-white">${escapeHtml(wo.wo_number)}</span>
+                          <span class="text-[11px] font-semibold text-cyan-400">${escapeHtml(asset.asset_code)}</span>
+                        </div>
+                        <div class="text-xs text-slate-300 line-clamp-2">${escapeHtml(wo.notes || 'No notes provided.')}</div>
+                        <div class="text-[11px] text-slate-400 truncate">📍 ${escapeHtml(snapLoc ? snapLoc.location_name : 'N/A')}</div>
+                        <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500">
+                          <span>${escapeHtml(tech ? tech.name : 'Unassigned')}</span>
+                          <span>${formatDate(wo.scheduled_at)}</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function openWorkOrderDetailModal(woId) {
+      const wo = state.work_orders.find(w => w.id === woId);
+      if (!wo) return;
+      const asset = getAsset(wo.asset_id);
+      const acc = getAccount(wo.account_id);
+      const snapLoc = getLocationById(asset, wo.location_history_id);
+      const tech = state.users.find(u => u.id === wo.assigned_tech_id);
+      const tests = state.water_tests.filter(t => t.work_order_id === wo.id);
+
+      openModal(`
+        <div class="p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-lg font-bold text-white font-mono">${escapeHtml(wo.wo_number)}</h3>
+                ${statusBadge(wo.status)}
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${escapeHtml(asset.asset_code)} · ${escapeHtml(asset.name)} · ${escapeHtml(acc.name)}</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Locked Location Snapshot</div>
+              <div class="text-sm font-semibold text-white mt-0.5">${escapeHtml(snapLoc ? snapLoc.location_name : 'N/A')}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(snapLoc ? snapLoc.basin_or_region : '')}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Assignment &amp; Schedule</div>
+              <div class="text-sm font-semibold text-white mt-0.5">${escapeHtml(tech ? tech.name : 'Unassigned')}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Scheduled: ${formatDate(wo.scheduled_at)}</div>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 mb-4">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Job Scope &amp; Notes</div>
+            <p class="text-xs text-slate-200 leading-relaxed">${escapeHtml(wo.notes || 'No notes provided.')}</p>
+          </div>
+          <div class="mb-5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Linked Water Test Logs (${tests.length})</div>
+            ${tests.length === 0 ? `<div class="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-xs text-slate-500">No water test samples logged yet.</div>` : `
+              <div class="space-y-2">
+                ${tests.map(t => `
+                  <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs font-bold text-white">${escapeHtml(t.sample_id)}</span>
+                        ${statusBadge(t.result_status)}
+                      </div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">COC: ${escapeHtml(t.chain_of_custody)} · By ${escapeHtml(t.submitted_by)}</div>
+                    </div>
+                    ${t.is_locked ? '<span class="text-[11px] font-semibold text-emerald-300">🔒 Locked</span>' : '<span class="text-[11px] font-semibold text-amber-300">Pending QA</span>'}
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-800">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium min-h-[40px]">Close</button>
+            ${(state.currentRole === 'technician' || state.currentRole === 'admin') && ['assigned','in_progress'].includes(wo.status) ? `
+              <button onclick="closeModal(); openLogTestModal('${wo.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold min-h-[40px]">Log Water Test</button>
+            ` : ''}
+          </div>
+        </div>
+      `);
+    }
+
+    // --- 5C-2. PM SCHEDULES & AUTO-GENERATE WOs ---
+    function renderPMSchedulesView() {
+      return `
+        <div class="space-y-6 animate-slide-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-white">PM Schedules</h2>
+              <p class="text-sm text-slate-400 mt-0.5">Recurring water-testing templates that auto-generate work orders locked to each site's active location.</p>
+            </div>
+            ${canManagePM() ? `
+              <button onclick="openNewPMScheduleModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px]">
+                + Add PM Schedule
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${state.pm_schedules.map(pm => {
+              const asset = getAsset(pm.asset_id);
+              const tech = state.users.find(u => u.id === pm.assigned_tech_id);
+              return `
+                <div class="glass-card rounded-2xl p-5 space-y-4">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${escapeHtml(pm.frequency)}</span>
+                        <span class="text-xs font-mono text-slate-400">${asset ? escapeHtml(asset.asset_code) : '—'}</span>
+                      </div>
+                      <h3 class="text-base font-bold text-white mt-1.5">${escapeHtml(pm.title)}</h3>
+                      <p class="text-xs text-slate-400 mt-0.5">Tech: ${escapeHtml(tech ? tech.name : 'Unassigned')} · Next Due: <strong class="text-slate-200">${escapeHtml(pm.next_due)}</strong></p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/80 text-[11px] text-slate-500">
+                    <span>Last generated: ${pm.last_generated ? formatDate(pm.last_generated) : 'Never'}</span>
+                    ${canManagePM() ? `
+                      <button onclick="generateWOFromPM('${pm.id}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">
+                        ⚡ Generate WO
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function openNewPMScheduleModal() {
+      const techs = state.users.filter(u => u.role === 'technician' && u.status === 'Active');
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <h3 class="text-lg font-bold text-white">New PM Schedule</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <form onsubmit="submitNewPMSchedule(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Schedule Title</label>
+              <input id="pmTitle" required placeholder="e.g. Bi-Weekly Cooling Tower Check" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Asset / Site</label>
+                <select id="pmAsset" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                  ${state.assets.map(a => `<option value="${a.id}">${escapeHtml(a.asset_code)} — ${escapeHtml(a.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Frequency</label>
+                <select id="pmFreq" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                  <option value="daily">Daily</option>
+                  <option value="weekly" selected>Weekly</option>
+                  <option value="biweekly">Bi-Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Assigned Technician</label>
+                <select id="pmTech" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                  ${techs.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Next Due Date</label>
+                <input id="pmNextDue" type="date" required value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium min-h-[40px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px]">Create PM</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitNewPMSchedule(e) {
+      e.preventDefault();
+      const title = document.getElementById('pmTitle').value.trim();
+      const assetId = document.getElementById('pmAsset').value;
+      const frequency = document.getElementById('pmFreq').value;
+      const techId = document.getElementById('pmTech').value;
+      const nextDue = document.getElementById('pmNextDue').value;
+      state.pm_schedules.unshift({
+        id: 'pm-' + Date.now(),
+        title,
+        asset_id: assetId,
+        frequency,
+        assigned_tech_id: techId,
+        next_due: nextDue,
+        active: true,
+        last_generated: null
+      });
+      addAuditLog('pm.created', title, `Created ${frequency} PM schedule due ${nextDue}.`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Created PM schedule "${title}"`, 'success');
+    }
+
+    function generateWOFromPM(pmId) {
+      const pm = state.pm_schedules.find(p => p.id === pmId);
+      if (!pm) return;
+      const asset = getAsset(pm.asset_id);
+      if (!asset) return;
+      const loc = getActiveLocation(asset);
+      const woNum = 'WO-2026-' + (1056 + state.work_orders.length);
+
+      state.work_orders.unshift({
+        id: 'wo-' + Date.now(),
+        wo_number: woNum,
+        account_id: asset.account_id,
+        asset_id: asset.id,
+        location_history_id: loc.id,
+        assigned_tech_id: pm.assigned_tech_id,
+        status: 'assigned',
+        scheduled_at: new Date().toISOString(),
+        notes: `[Auto-Generated from PM] ${pm.title} (${pm.frequency})`
+      });
+      pm.last_generated = new Date().toISOString();
+      addAuditLog('pm.wo_generated', woNum, `Auto-generated from PM "${pm.title}" for ${asset.asset_code} at ${loc.location_name}.`);
+      saveState();
+      renderApp();
+      showToast(`Auto-generated ${woNum} from PM schedule`, 'success');
+    }
+
+    // --- 5D. NEW WORK ORDER & LOG WATER TEST MODALS ---
+    function openNewWorkOrderModal() {
+      const assets = state.currentRole === 'account_manager'
+        ? state.assets.filter(a => ROLE_PROFILES.account_manager.assignedAccounts.includes(a.account_id))
+        : state.assets;
+      const techs = state.users.filter(u => u.role === 'technician' && u.status === 'Active');
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Create Work Order</h3>
+              <p class="text-xs text-slate-400 mt-0.5">The asset's current active location will be locked as a snapshot.</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <form onsubmit="submitNewWorkOrder(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Asset / Rig</label>
+              <select id="newWoAsset" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                ${assets.map(a => {
+                  const loc = getActiveLocation(a);
+                  return `<option value="${a.id}">${escapeHtml(a.asset_code)} — ${escapeHtml(loc.location_name)}</option>`;
+                }).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Assign Technician</label>
+                <select id="newWoTech" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                  ${techs.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Scheduled Date</label>
+                <input id="newWoDate" type="date" required value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Job Scope / Notes</label>
+              <textarea id="newWoNotes" rows="3" required placeholder="e.g. Produced water sampling and H2S field screening..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium min-h-[44px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold min-h-[44px]">Create Job</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitNewWorkOrder(e) {
+      e.preventDefault();
+      const assetId = document.getElementById('newWoAsset').value;
+      const techId = document.getElementById('newWoTech').value;
+      const dateStr = document.getElementById('newWoDate').value;
+      const notes = document.getElementById('newWoNotes').value.trim();
+      const asset = getAsset(assetId);
+      const loc = getActiveLocation(asset);
+      const woNum = 'WO-2026-' + (1056 + state.work_orders.length);
+
+      state.work_orders.unshift({
+        id: 'wo-' + Date.now(),
+        wo_number: woNum,
+        account_id: asset.account_id,
+        asset_id: asset.id,
+        location_history_id: loc.id,
+        assigned_tech_id: techId,
+        status: 'assigned',
+        scheduled_at: new Date(dateStr + 'T09:00:00Z').toISOString(),
+        notes
+      });
+
+      addAuditLog('work_order.created', woNum, `Created for ${asset.asset_code} locked to ${loc.location_name}.`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Created ${woNum}`, 'success');
+    }
+
+    function openLogTestModal(woId) {
+      const wo = state.work_orders.find(w => w.id === woId);
+      if (!wo) return;
+      const asset = getAsset(wo.asset_id);
+      const activeParams = (asset && asset.selected_parameters && asset.selected_parameters.length > 0)
+        ? asset.selected_parameters
+        : ['pH', 'TDS', 'H2S'];
+      const sampleSuggestion = 'SMP-' + Math.floor(9100 + Math.random() * 800);
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Log Water Test Sample</h3>
+              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(wo.wo_number)} · ${escapeHtml(asset ? asset.asset_code : '')} (${activeParams.length} site parameters)</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <form onsubmit="submitWaterTest(event, '${wo.id}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Sample ID</label>
+                <input id="wtSampleId" required value="${sampleSuggestion}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Chain of Custody</label>
+                <input id="wtCoc" required value="COC-2026-${Math.floor(8900 + Math.random() * 90)}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto pr-1">
+              ${activeParams.map(key => {
+                const meta = getParamMeta(key);
+                const th = getAssetThreshold(asset, key);
+                return `
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-300 mb-1 truncate" title="${escapeHtml(meta.label)}">${escapeHtml(key)} <span class="text-slate-500">(${th.min}–${th.max})</span></label>
+                    <input name="wtParam" data-key="${key}" type="number" step="0.01" required placeholder="${meta.unit}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono" />
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Meter Serial</label>
+              <input id="wtMeter" required value="HACH-HQ40D-991" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium min-h-[44px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold min-h-[44px]">Submit Sample</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitWaterTest(e, woId) {
+      e.preventDefault();
+      const wo = state.work_orders.find(w => w.id === woId);
+      const asset = getAsset(wo.asset_id);
+      const sampleId = document.getElementById('wtSampleId').value.trim();
+      const coc = document.getElementById('wtCoc').value.trim();
+      const meter = document.getElementById('wtMeter').value.trim();
+
+      const params = {};
+      let outOfSpec = false;
+      document.querySelectorAll('input[name="wtParam"]').forEach(inp => {
+        const key = inp.dataset.key;
+        const val = parseFloat(inp.value);
+        params[key] = val;
+        const th = getAssetThreshold(asset, key);
+        if (val < th.min || val > th.max) outOfSpec = true;
+      });
+
+      state.water_tests.unshift({
+        id: 'wt-' + Date.now(),
+        work_order_id: wo.id,
+        sample_id: sampleId,
+        chain_of_custody: coc,
+        meter_serial: meter,
+        parameters: params,
+        result_status: outOfSpec ? 'out_of_spec' : 'pass',
+        submitted_by: ROLE_PROFILES[state.currentRole].name,
+        submitted_at: new Date().toISOString(),
+        is_locked: false
+      });
+
+      wo.status = 'pending_review';
+      addAuditLog('water_test.submitted', sampleId, `Submitted ${outOfSpec ? 'out_of_spec' : 'pass'} draft sample for ${wo.wo_number}.`);
+      if (state.offlineMode) {
+        state.offlineQueue.push({ type: 'water_test.submitted', sampleId, timestamp: new Date().toISOString() });
+        showToast(`${sampleId} saved locally (queued offline)`, 'warning');
+      } else {
+        showToast(`${sampleId} submitted for QA review`, 'success');
+      }
+      saveState();
+      closeModal();
+      renderApp();
+    }
+
+    // --- 5E. WATER TESTS & QA VIEW + REPORT EXPORTS ---
+    function exportWaterTestsCSV() {
+      const headers = ['Sample ID', 'Work Order', 'Asset', 'Location', 'COC', 'Status', 'Locked', 'Submitted By', 'Submitted At', 'Parameters (JSON)'];
+      const rows = state.water_tests.map(t => {
+        const wo = state.work_orders.find(w => w.id === t.work_order_id);
+        const asset = wo ? getAsset(wo.asset_id) : null;
+        const locName = getWaterTestLocationName(t);
+        return [
+          t.sample_id,
+          wo ? wo.wo_number : '',
+          asset ? asset.asset_code : '',
+          locName,
+          t.chain_of_custody,
+          t.result_status,
+          t.is_locked ? 'YES' : 'NO',
+          t.submitted_by,
+          t.submitted_at,
+          JSON.stringify(t.parameters || {})
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+      });
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hydrorig_water_tests_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported water test compliance CSV', 'success');
+    }
+
+    function openPrintableReportModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-3">
+            <div>
+              <h3 class="text-lg font-bold text-white">Compliance Report Export</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Placeholder layout — final branded report design will be filled out later.</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2 text-xs text-slate-300">
+            <div class="flex justify-between"><span>Total Water Tests:</span><strong class="text-white">${state.water_tests.length}</strong></div>
+            <div class="flex justify-between"><span>QA Locked Records:</span><strong class="text-emerald-300">${state.water_tests.filter(t => t.is_locked).length}</strong></div>
+            <div class="flex justify-between"><span>Out-of-Spec Samples:</span><strong class="text-amber-300">${state.water_tests.filter(t => t.result_status === 'out_of_spec').length}</strong></div>
+          </div>
+          <div class="flex justify-end gap-2 mt-5">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium">Close</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Print / Save PDF</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function renderWaterTestsView() {
+      const canApprove = state.currentRole === 'qa_reviewer' || state.currentRole === 'admin';
+      const activeMetric = state.wtChartMetric || 'TDS';
+      const activeLocation = state.wtChartLocation || 'all';
+      const locationOptions = Array.from(new Set(state.water_tests.map(t => getWaterTestLocationName(t))));
+
+      return `
+        <div class="space-y-6 animate-slide-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-white">Water Tests &amp; QA Review</h2>
+              <p class="text-sm text-slate-400 mt-0.5">Compliance records are locked permanently once approved by QA Reviewer or Admin.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportWaterTestsCSV()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold">Export CSV</button>
+              <button onclick="openPrintableReportModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Export Report (PDF)</button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-sm font-semibold text-white">Water Quality Trend Graph</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">All locations plotted together with dashed max threshold limit</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="wtLocationSelect" onchange="initWaterTestChart(document.getElementById('wtMetricSelect').value, this.value)" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-medium text-white focus:outline-none">
+                  <option value="all" ${activeLocation === 'all' ? 'selected' : ''}>All Locations (Combined)</option>
+                  ${locationOptions.map(loc => `<option value="${escapeHtml(loc)}" ${activeLocation === loc ? 'selected' : ''}>${escapeHtml(loc)}</option>`).join('')}
+                </select>
+                <select id="wtMetricSelect" onchange="initWaterTestChart(this.value, document.getElementById('wtLocationSelect').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-cyan-300 focus:outline-none">
+                  ${PARAMETER_CATALOG.map(p => `<option value="${p.key}" ${activeMetric === p.key ? 'selected' : ''}>${escapeHtml(p.key)} (${escapeHtml(p.unit)})</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="relative h-64 w-full">
+              <canvas id="wtTrendChart"></canvas>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${state.water_tests.map(t => {
+              const wo = state.work_orders.find(w => w.id === t.work_order_id);
+              const asset = wo ? getAsset(wo.asset_id) : null;
+              return `
+                <div class="glass-card rounded-2xl p-5 space-y-4">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono text-sm font-bold text-white">${escapeHtml(t.sample_id)}</span>
+                        ${statusBadge(t.result_status)}
+                        ${t.is_locked
+                          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🔒 Locked</span>'
+                          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">Draft / Unlocked</span>'}
+                      </div>
+                      <p class="text-xs text-slate-400 mt-1">${wo ? escapeHtml(wo.wo_number) : '—'} · ${asset ? escapeHtml(asset.asset_code) : '—'} · COC: ${escapeHtml(t.chain_of_custody)}</p>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    ${Object.entries(t.parameters || {}).map(([k, v]) => `
+                      <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                        <div class="text-[10px] uppercase text-slate-500 font-semibold">${escapeHtml(k)}</div>
+                        <div class="text-sm font-mono font-bold text-white mt-0.5">${escapeHtml(v)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs text-slate-400">
+                    <span>By ${escapeHtml(t.submitted_by)} · ${formatDateTime(t.submitted_at)}</span>
+                    ${!t.is_locked && canApprove ? `
+                      <button onclick="approveWaterTest('${t.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Approve &amp; Lock</button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function approveWaterTest(testId) {
+      const test = state.water_tests.find(t => t.id === testId);
+      if (!test || test.is_locked) return;
+      test.is_locked = true;
+      const wo = state.work_orders.find(w => w.id === test.work_order_id);
+      if (wo) wo.status = 'completed';
+      addAuditLog('water_test.locked', test.sample_id, `Approved & locked compliance record for ${wo ? wo.wo_number : 'job'}.`);
+      saveState();
+      renderApp();
+      showToast(`${test.sample_id} approved & locked`, 'success');
+    }
+
+    // --- 5F. RBAC, USER MANAGEMENT & AUDIT LOGS VIEW ---
+    function renderAdminView() {
+      if (!canViewAudit()) {
+        return `
+          <div class="glass-card rounded-2xl p-8 text-center animate-slide-in">
+            <h2 class="text-xl font-bold text-white">Access Restricted</h2>
+            <p class="text-sm text-slate-400 mt-2">Audit logs are only available to Admin, Account Managers, and an upcoming role.</p>
+          </div>
+        `;
+      }
+      return `
+        <div class="space-y-6 animate-slide-in">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-white">RBAC, Users &amp; Audit Logs</h2>
+              <p class="text-sm text-slate-400 mt-0.5">Role-based access boundaries, admin user management, and immutable activity history.</p>
+            </div>
+            ${isAdmin() ? `
+              <button onclick="openAddUserModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px]">
+                + Add User
+              </button>
+            ` : ''}
+          </div>
+
+          ${isAdmin() ? `
+            <div class="glass-card rounded-2xl">
+              <div class="px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/50 rounded-t-2xl">
+                <h3 class="text-sm font-semibold text-white">User Management (${state.users.length})</h3>
+              </div>
+              <div class="overflow-x-auto rounded-b-2xl">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-900/40">
+                      <th class="px-4 py-3 font-semibold">User</th>
+                      <th class="px-4 py-3 font-semibold">Role</th>
+                      <th class="px-4 py-3 font-semibold">Status</th>
+                      <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/60">
+                    ${state.users.map(u => `
+                      <tr class="hover:bg-slate-800/20">
+                        <td class="px-4 py-3">
+                          <div class="font-semibold text-white">${escapeHtml(u.name)}</div>
+                          <div class="text-[11px] text-slate-400">${escapeHtml(u.email)}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                          <select onchange="updateUserRole('${u.id}', this.value)" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                            <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>
+                            <option value="account_manager" ${u.role==='account_manager'?'selected':''}>Account Manager</option>
+                            <option value="technician" ${u.role==='technician'?'selected':''}>Technician</option>
+                            <option value="qa_reviewer" ${u.role==='qa_reviewer'?'selected':''}>QA Reviewer</option>
+                          </select>
+                        </td>
+                        <td class="px-4 py-3">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${u.status === 'Active' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-slate-700/60 text-slate-400 border-slate-600'}">${escapeHtml(u.status)}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                          <button onclick="toggleUserStatus('${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium">
+                            ${u.status === 'Active' ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="glass-card rounded-2xl">
+            <div class="px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/50 rounded-t-2xl">
+              <h3 class="text-sm font-semibold text-white">Role Permission Matrix</h3>
+            </div>
+            <div class="overflow-x-auto rounded-b-2xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-900/40">
+                    <th class="px-4 py-3 font-semibold">Capability</th>
+                    <th class="px-4 py-3 font-semibold text-center">Admin</th>
+                    <th class="px-4 py-3 font-semibold text-center">Account Mgr</th>
+                    <th class="px-4 py-3 font-semibold text-center">Technician</th>
+                    <th class="px-4 py-3 font-semibold text-center">QA Reviewer</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                  ${PERMISSION_MATRIX.map(p => {
+                    const cell = v => v === true
+                      ? '<span class="text-emerald-400 font-bold">✓ Full</span>'
+                      : v === false
+                        ? '<span class="text-slate-600">—</span>'
+                        : `<span class="text-amber-300 font-medium">${escapeHtml(v)}</span>`;
+                    return `
+                      <tr class="hover:bg-slate-800/20">
+                        <td class="px-4 py-3">
+                          <div class="text-slate-200 font-medium">${escapeHtml(p.label)}</div>
+                          <div class="font-mono text-[10px] text-slate-500">${escapeHtml(p.code)}</div>
+                        </td>
+                        <td class="px-4 py-3 text-center">${cell(p.admin)}</td>
+                        <td class="px-4 py-3 text-center">${cell(p.account_manager)}</td>
+                        <td class="px-4 py-3 text-center">${cell(p.technician)}</td>
+                        <td class="px-4 py-3 text-center">${cell(p.qa_reviewer)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl">
+            <div class="px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/50 rounded-t-2xl">
+              <h3 class="text-sm font-semibold text-white">System Audit Log (${state.audit_logs.length})</h3>
+            </div>
+            <div class="divide-y divide-slate-800/60">
+              ${state.audit_logs.map(log => `
+                <div class="px-5 py-3.5 hover:bg-slate-800/20">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-[11px] font-bold text-cyan-300">${escapeHtml(log.action)}</span>
+                      <span class="text-[11px] text-slate-400">· ${escapeHtml(log.entity)}</span>
+                    </div>
+                    <span class="text-[10px] text-slate-500">${formatDateTime(log.timestamp)}</span>
+                  </div>
+                  <p class="text-xs text-slate-200 mt-1">${escapeHtml(log.details)}</p>
+                  <p class="text-[10px] text-slate-500 mt-0.5">Actor: ${escapeHtml(log.actor)} (${escapeHtml(log.role)})</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddUserModal() {
+      if (!isAdmin()) return;
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start justify-between mb-4">
+            <h3 class="text-lg font-bold text-white">Add New User</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+          </div>
+          <form onsubmit="submitAddUser(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
+              <input id="newUserName" required placeholder="e.g. Jordan Hayes" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Email</label>
+              <input id="newUserEmail" type="email" required placeholder="jordan@hydrorig.io" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Role</label>
+              <select id="newUserRole" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                <option value="technician">Technician</option>
+                <option value="account_manager">Account Manager</option>
+                <option value="qa_reviewer">QA Reviewer</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-3">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium min-h-[40px]">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold min-h-[40px]">Add User</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitAddUser(e) {
+      e.preventDefault();
+      const name = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim();
+      const role = document.getElementById('newUserRole').value;
+      state.users.push({ id: 'u-' + Date.now(), name, email, role, status: 'Active' });
+      addAuditLog('user.created', email, `Added new user "${name}" with role ${role}.`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Added user ${name}`, 'success');
+    }
+
+    function updateUserRole(userId, newRole) {
+      const user = state.users.find(u => u.id === userId);
+      if (!user || !isAdmin()) return;
+      const oldRole = user.role;
+      user.role = newRole;
+      addAuditLog('user.role_updated', user.email, `Changed role from ${oldRole} → ${newRole}.`);
+      saveState();
+      renderApp();
+      showToast(`Updated role for ${user.name}`, 'info');
+    }
+
+    function toggleUserStatus(userId) {
+      const user = state.users.find(u => u.id === userId);
+      if (!user || !isAdmin()) return;
+      user.status = user.status === 'Active' ? 'Inactive' : 'Active';
+      addAuditLog('user.status_changed', user.email, `Set status to ${user.status}.`);
+      saveState();
+      renderApp();
+      showToast(`${user.name} is now ${user.status}`, 'info');
+    }
+
+    function openResetConfirm() {
+      openModal(`
+        <div class="p-6">
+          <h3 class="text-lg font-bold text-white">Reset Demo Data?</h3>
+          <p class="text-sm text-slate-400 mt-2">This will clear all local changes and restore the original seed data.</p>
+          <div class="flex justify-end gap-2 mt-5">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium">Cancel</button>
+            <button onclick="resetDemoData()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold">Reset Data</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function updateWorkOrderStatus(woId, newStatus) {
+      const wo = state.work_orders.find(w => w.id === woId);
+      if (!wo) return;
+      const oldStatus = wo.status;
+      wo.status = newStatus;
+      const label = newStatus.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      if (state.offlineMode) {
+        state.offlineQueue.push({ type: 'work_order.status', woId, newStatus, timestamp: new Date().toISOString() });
+        showToast(`${wo.wo_number} → ${label} (queued offline)`, 'warning');
+      } else {
+        showToast(`${wo.wo_number} moved to ${label}`, 'success');
+      }
+      addAuditLog('work_order.status_changed', wo.wo_number, `Status changed from ${oldStatus} → ${newStatus}.`);
+      saveState();
+      renderApp();
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = buildSeedState();
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Demo data restored to initial state', 'info');
+    }
+
+    document.getElementById('modalRoot').addEventListener('click', (e) => {
+      if (e.target.id === 'modalRoot' || e.target.id === 'modalFlex') closeModal();
+    });
+
+    window.addEventListener('resize', () => {
+      if (mainMap) mainMap.invalidateSize();
+      if (moveMiniMap) moveMiniMap.invalidateSize();
+    });
+
+    window.addEventListener('DOMContentLoaded', renderApp);
+  </script>
+</body>
+</html>
