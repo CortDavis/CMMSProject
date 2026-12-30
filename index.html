@@ -81,13 +81,6 @@
       background: rgba(2, 6, 23, 0.78);
       backdrop-filter: blur(6px);
     }
-    #modalRoot {
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-    #modalFlex {
-      min-height: 100%;
-    }
     @keyframes slideIn {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
@@ -97,6 +90,11 @@
     /* Safe-area padding for mobile bottom navigation */
     .safe-pb {
       padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    /* iOS / mobile web app header: keep content below status bar / notch */
+    header.sticky {
+      padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
+      top: 0;
     }
     .main-mobile-pad {
       padding-bottom: calc(9rem + env(safe-area-inset-bottom));
@@ -265,11 +263,8 @@
   <div id="toastContainer" class="fixed bottom-20 md:bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Modal Backdrop & Container -->
-  <!-- Modal Backdrop & Container -->
-  <div id="modalRoot" class="hidden fixed inset-0 z-50 modal-backdrop overflow-y-auto">
-    <div id="modalFlex" class="flex min-h-full items-center justify-center p-3 sm:p-4">
-      <div id="modalContent" class="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl animate-slide-in"></div>
-    </div>
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 modal-backdrop flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="modalContent" class="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl animate-slide-in my-4 sm:my-8"></div>
   </div>
 
   <script>
@@ -2976,7 +2971,7 @@
     }
 
     document.getElementById('modalRoot').addEventListener('click', (e) => {
-      if (e.target.id === 'modalRoot' || e.target.id === 'modalFlex') closeModal();
+      if (e.target.id === 'modalRoot') closeModal();
     });
 
     window.addEventListener('resize', () => {
