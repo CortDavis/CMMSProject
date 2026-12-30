@@ -91,10 +91,13 @@
     .safe-pb {
       padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
-    /* iOS / mobile web app header: keep content below status bar / notch */
+    /* Strong iOS / PWA header fix */
     header.sticky {
       padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
-      top: 0;
+      top: 0 !important;
+      background: rgba(7, 11, 20, 0.92) !important;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
     }
     .main-mobile-pad {
       padding-bottom: calc(9rem + env(safe-area-inset-bottom));
